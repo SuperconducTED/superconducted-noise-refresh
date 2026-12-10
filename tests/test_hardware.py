@@ -2,23 +2,34 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta, timezone
+
 import numpy as np
 import pytest
 from qiskit_aer import AerSimulator
 
+from noise_refresh.circuits import ghz, place
 from noise_refresh.hardware import (
+    READOUT_FIELDS,
     VERDICTS,
     Share,
     confirmed_share,
     contrast,
+    document_readings,
+    fingerprint,
+    ghz_circuit,
     marginal_ones,
     measured_assignment,
     prepared_values_read,
+    primary_outcome,
     reading_change,
+    readings_at,
     readout_circuits,
     sums_by_day,
     symmetric_offset,
+    to_utc,
     usable,
+    utc_days,
     verdict,
 )
 
@@ -182,3 +193,349 @@ def test_the_three_verdicts() -> None:
     assert verdict(Share(0.1, 0.05, 0.2, 20), margin=0.25) == VERDICTS[0]  # small, and still above 0
     assert verdict(Share(0.05, -0.1, 0.2, 20), margin=0.25) == VERDICTS[1]
     assert verdict(Share(0.2, -0.1, 0.6, 20), margin=0.25) == VERDICTS[2]
+
+
+# ---------------------------------------------------------------------------------------------
+# Which reading belongs to a run, which day a run belongs to, and the registered outcome.
+# ---------------------------------------------------------------------------------------------
+
+
+def _times(*texts: str) -> np.ndarray:
+    return to_utc(texts)
+
+
+def _series(dated: list[tuple[str, float]]) -> tuple[np.ndarray, np.ndarray]:
+    """One qubit and one field: each document's calibration date and value."""
+    calibrated = to_utc([d for d, _ in dated]).reshape(-1, 1, 1)
+    value = np.array([v for _, v in dated], dtype=float).reshape(-1, 1, 1)
+    return calibrated, value
+
+
+def test_times_are_placed_in_utc_whatever_offset_they_are_written_with() -> None:
+    same = to_utc(
+        [
+            "2026-12-15T09:00:00+03:00",
+            "2026-12-15T06:00:00Z",
+            "2026-12-15 06:00:00+00:00",  # how json writes a datetime with default=str
+            datetime(2026, 12, 15, 6, tzinfo=UTC),
+            datetime(2026, 12, 15, 1, tzinfo=timezone(timedelta(hours=-5))),
+        ]
+    )
+    assert same.dtype == np.dtype("datetime64[us]")
+    assert (same == np.datetime64("2026-12-15T06:00:00", "us")).all()
+    assert np.isnat(to_utc([None])).all()
+    # Microseconds survive, so two calibrations a moment apart stay in order.
+    assert to_utc(["2026-12-15T06:00:00.000001Z"])[0] - same[0] == np.timedelta64(1, "us")
+    with pytest.raises(ValueError, match="time zone"):
+        to_utc(["2026-12-15T06:00:00"])
+    with pytest.raises(ValueError, match="time zone"):
+        to_utc([datetime(2026, 12, 15, 6)])
+
+
+def test_readings_are_read_from_documents_with_their_own_dates() -> None:
+    def entry(name: str, value: float | None, date: str) -> dict:
+        return {"name": name, "value": value, "date": date, "unit": ""}
+
+    filler = [entry("T1", 150.0, "2026-12-01T00:00:00Z")]
+    first = {
+        "qubits": [
+            filler,
+            [
+                *filler,
+                entry("prob_meas0_prep1", 0.02, "2026-12-14T23:30:00+03:00"),
+                entry("prob_meas1_prep0", 0.01, "2026-12-14T20:31:00Z"),
+            ],
+            [entry("prob_meas0_prep1", None, "2026-12-14T20:30:00Z")],
+        ]
+    }
+    second = {"qubits": [filler, [entry("prob_meas1_prep0", 0.03, "2026-12-15T02:00:00Z")], filler]}
+    calibrated, value = document_readings([first, second], qubits=(1, 2))
+    assert calibrated.shape == value.shape == (2, 2, 2)
+    assert READOUT_FIELDS == ("prob_meas0_prep1", "prob_meas1_prep0")
+    assert value[0, 0].tolist() == [0.02, 0.01]
+    assert calibrated[0, 0, 0] == np.datetime64("2026-12-14T20:30:00", "us")
+    assert calibrated[0, 0, 1] == np.datetime64("2026-12-14T20:31:00", "us")
+    # A field a document does not carry, or carries without a value, is missing.
+    assert np.isnan(value[0, 1]).all() and np.isnat(calibrated[0, 1]).all()
+    assert np.isnan(value[1, 0, 0]) and value[1, 0, 1] == 0.03
+    assert np.isnan(value[1, 1]).all()
+
+
+def test_the_newest_reading_is_the_latest_one_calibrated_before_the_run() -> None:
+    calibrated, value = _series(
+        [
+            ("2026-12-01T00:00:00Z", 0.010),
+            ("2026-12-08T00:00:00Z", 0.020),
+            ("2026-12-08T00:00:00Z", 0.020),  # the same reading, in a later document
+            ("2026-12-10T12:00:00Z", 0.030),
+        ]
+    )
+    runs = _times(
+        "2026-11-30T00:00:00Z",  # before any reading
+        "2026-12-08T00:00:00Z",  # at the very moment of a calibration: not yet before it
+        "2026-12-08T00:00:01Z",
+        "2026-12-10T12:00:00.000001Z",
+    )
+    newest = readings_at(calibrated, value, runs)
+    assert newest.value.shape == (4, 1, 1)
+    assert np.isnan(newest.value[0, 0, 0]) and np.isnat(newest.calibrated[0, 0, 0])
+    assert newest.value[1:, 0, 0].tolist() == [0.010, 0.020, 0.030]
+    assert newest.calibrated[2, 0, 0] == np.datetime64("2026-12-08T00:00:00", "us")
+    assert newest.conflicts == 0
+
+
+def test_the_old_reading_was_calibrated_at_least_the_lag_before_the_run() -> None:
+    calibrated, value = _series(
+        [
+            ("2026-12-01T00:00:00Z", 0.010),
+            ("2026-12-08T00:00:00Z", 0.020),
+            ("2026-12-14T00:00:00Z", 0.030),
+        ]
+    )
+    runs = _times(
+        "2026-12-14T23:59:59Z",  # 168 h earlier is one second short of the second reading
+        "2026-12-15T00:00:00Z",  # exactly 168 h after it: at least the lag, so it qualifies
+        "2026-12-07T23:00:00Z",  # 168 h earlier is before every reading
+    )
+    old = readings_at(calibrated, value, runs, lag_hours=168.0)
+    assert old.value[:2, 0, 0].tolist() == [0.010, 0.020]
+    assert np.isnan(old.value[2, 0, 0])
+    with pytest.raises(ValueError, match="negative"):
+        readings_at(calibrated, value, runs, lag_hours=-1.0)
+    with pytest.raises(ValueError, match="started executing"):
+        readings_at(calibrated, value, to_utc([None]))
+    with pytest.raises(ValueError, match="shaped"):
+        readings_at(calibrated[:, 0], value[:, 0], runs)
+
+
+def test_age_is_counted_from_the_calibration_date_and_not_from_the_document() -> None:
+    # The documents arrive out of order, and the last one stored carries the oldest reading.
+    calibrated, value = _series(
+        [
+            ("2026-12-10T00:00:00Z", 0.030),
+            ("2026-12-12T00:00:00Z", 0.040),
+            ("2026-12-02T00:00:00Z", 0.010),
+        ]
+    )
+    run = _times("2026-12-13T00:00:00Z")
+    assert readings_at(calibrated, value, run).value[0, 0, 0] == 0.040
+    assert readings_at(calibrated, value, run, lag_hours=24.0).value[0, 0, 0] == 0.040
+    assert readings_at(calibrated, value, run, lag_hours=24.1).value[0, 0, 0] == 0.030
+    assert readings_at(calibrated, value, run, lag_hours=168.0).value[0, 0, 0] == 0.010
+
+
+def test_one_date_with_two_values_keeps_the_first_and_is_counted() -> None:
+    calibrated, value = _series(
+        [
+            ("2026-12-08T00:00:00Z", 0.020),
+            ("2026-12-01T00:00:00Z", 0.010),
+            ("2026-12-08T00:00:00Z", 0.025),
+        ]
+    )
+    runs = _times("2026-12-05T00:00:00Z", "2026-12-09T00:00:00Z", "2026-12-10T00:00:00Z")
+    found = readings_at(calibrated, value, runs)
+    assert found.value[:, 0, 0].tolist() == [0.010, 0.020, 0.020]
+    assert found.conflicts == 2  # the two runs that chose the date with two values
+
+
+def test_a_run_belongs_to_the_utc_day_it_started_executing_on() -> None:
+    runs = _times(
+        "2026-12-15T23:59:59Z",
+        "2026-12-16T00:00:00Z",
+        "2026-12-17T01:30:00+03:00",  # 22:30 UTC on the 16th
+        "2026-12-19T06:00:00Z",
+    )
+    day, days = utc_days(runs)
+    assert day.tolist() == [0, 1, 1, 4]
+    assert days == 5  # the days without a run are counted
+    # The earliest run sets day 0, wherever it stands in the list.
+    assert utc_days(runs[::-1])[0].tolist() == [4, 1, 1, 0]
+    with pytest.raises(ValueError, match="started executing"):
+        utc_days(to_utc([]))
+
+
+def _device_series(days: int, seed: int = 7) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Two runs a day on ten qubits: readings that change, and a device at the newest one."""
+    rng = np.random.default_rng(seed)
+    runs = 2 * days
+    newest = rng.uniform(0.005, 0.03, size=(runs, 10, 2))
+    old = newest + rng.normal(0.0, 0.004, size=newest.shape)
+    measured = rng.binomial(16384, newest) / 16384
+    return measured, newest, np.clip(old, 0.0, 0.4), np.repeat(np.arange(days), 2)
+
+
+def test_the_primary_outcome_is_the_composition_the_sizing_used() -> None:
+    measured, newest, old, day = _device_series(21)
+    newest[3, 4, 1] = 0.6  # an unusable reading
+    old[5, 0, 0] = np.nan  # a missing one
+    outcome = primary_outcome(measured, newest, old, day, 21, margin=0.25, resamples=2000, seed=0)
+
+    mask = usable(newest, old)
+    offset = symmetric_offset(measured, newest, old, mask)
+    top = sums_by_day(contrast(measured - offset, newest, old, "absolute"), mask, day, 21)
+    bottom = sums_by_day(reading_change(newest, old, "absolute"), mask, day, 21)
+    by_hand = confirmed_share(top, bottom, statistic="typical", resamples=2000, seed=0)
+
+    assert outcome.share == by_hand
+    assert outcome.share.estimate == pytest.approx(float(np.median(top / bottom)))
+    assert outcome.share.days == 21
+    assert (outcome.usable, outcome.left_out) == (42 * 20 - 2, 2)
+    assert np.array_equal(outcome.offset, offset)
+    # A device at the newest reading is called better; the share stays below 1 by shot noise.
+    assert outcome.verdict == VERDICTS[0]
+    assert 0.5 < outcome.share.estimate < 1.0
+
+
+def test_fewer_than_fourteen_days_with_a_share_is_inconclusive_by_rule() -> None:
+    measured, newest, old, day = _device_series(13)
+    short = primary_outcome(measured, newest, old, day, 13, margin=0.25, resamples=500)
+    assert short.share.low > 0.0  # the interval alone would say "better"
+    assert short.share.days == 13
+    assert short.verdict == VERDICTS[2]
+
+    # Twenty days of runs, of which only thirteen saw a reading change.
+    measured, newest, old, day = _device_series(20)
+    old[day >= 13] = newest[day >= 13]
+    few = primary_outcome(measured, newest, old, day, 20, margin=0.25, resamples=500)
+    assert few.share.days == 13 and few.verdict == VERDICTS[2]
+
+    # The rule is about days, not about the outcome: fourteen are enough.
+    measured, newest, old, day = _device_series(14)
+    assert primary_outcome(measured, newest, old, day, 14, margin=0.25, resamples=500).verdict == VERDICTS[0]
+
+
+def test_readings_that_never_change_give_no_share_and_no_verdict() -> None:
+    measured, newest, _, day = _device_series(21)
+    outcome = primary_outcome(measured, newest, newest.copy(), day, 21, margin=0.25)
+    assert outcome.share is None
+    assert outcome.verdict == VERDICTS[2]
+    with pytest.raises(ValueError, match="shaped"):
+        primary_outcome(measured[0], newest[0], newest[0], day, 21, margin=0.25)
+    with pytest.raises(ValueError, match="one day per run"):
+        primary_outcome(measured, newest, newest, day[:-1], 21, margin=0.25)
+
+
+def test_from_documents_and_run_times_to_the_outcome() -> None:
+    # One qubit, one direction, a new reading every day at noon for 30 days. The device sits at
+    # the reading in force, and a run at 18:00 UTC measures it without error.
+    start = datetime(2026, 12, 1, 12, tzinfo=UTC)
+    levels = 0.01 + 0.004 * (np.arange(30) % 2)
+    documents = [
+        {
+            "qubits": [
+                [
+                    {"name": "prob_meas0_prep1", "value": float(level), "date": start + timedelta(days=i)},
+                    {"name": "prob_meas1_prep0", "value": 0.004, "date": start},
+                ]
+            ]
+        }
+        for i, level in enumerate(levels)
+    ]
+    calibrated, value = document_readings(documents, qubits=(0,))
+    runs = to_utc([start + timedelta(days=i, hours=6) for i in range(8, 30)])
+    newest = readings_at(calibrated, value, runs)
+    old = readings_at(calibrated, value, runs, lag_hours=168.0)
+    assert newest.value[:, 0, 0].tolist() == levels[8:30].tolist()
+    assert old.value[:, 0, 0].tolist() == levels[1:23].tolist()
+    # The second field never changes: it is usable and adds nothing to either sum.
+    assert (old.value[:, 0, 1] == 0.004).all()
+
+    day, days = utc_days(runs)
+    outcome = primary_outcome(newest.value, newest.value, old.value, day, days, margin=0.25, resamples=500)
+    assert days == 22
+    # Seven days apart in a two-day cycle: the reading always differs, up and down equally
+    # often, so the symmetric offset is zero and every day confirms the whole change.
+    assert outcome.share.days == 22
+    assert outcome.offset[0, 0] == pytest.approx(0.0)
+    assert (outcome.share.estimate, outcome.share.low, outcome.share.high) == pytest.approx((1.0, 1.0, 1.0))
+    assert outcome.verdict == VERDICTS[0]
+
+
+def test_the_offset_absorbs_a_change_that_keeps_one_sign_through_the_series() -> None:
+    # A limit of the score, stated as a test so that nobody has to find it twice. One qubit
+    # whose newest reading stands 1/128 above the old one in every run, and a device exactly at
+    # the newest reading. A constant gap between readings looks like a constant offset of the
+    # measurement: half of it is removed, and what is left favours neither reading. The values
+    # are binary fractions, so the arithmetic is exact.
+    runs = 42
+    newest = np.full((runs, 1, 1), 1 / 64)
+    old = np.full((runs, 1, 1), 1 / 128)
+    day = np.repeat(np.arange(21), 2)
+    outcome = primary_outcome(newest.copy(), newest, old, day, 21, margin=0.25, resamples=200)
+    assert outcome.offset[0, 0] == 1 / 256
+    assert outcome.share.estimate == pytest.approx(0.0)
+    assert outcome.verdict == VERDICTS[1]  # "no advantage", for a device that sits at the newest reading
+
+
+# ---------------------------------------------------------------------------------------------
+# The GHZ circuit sent beside the two readout circuits.
+# ---------------------------------------------------------------------------------------------
+
+
+def _instructions(circuit) -> list[tuple]:
+    return [
+        (
+            i.operation.name,
+            tuple(circuit.find_bit(q).index for q in i.qubits),
+            tuple(round(float(p), 12) for p in i.operation.params),
+        )
+        for i in circuit.data
+    ]
+
+
+def test_the_ghz_circuit_is_the_one_the_study_simulates() -> None:
+    chain, device = (0, 1, 2, 3, 4), 9
+    edges = [(i, i + 1) for i in range(device - 1)]
+    written = ghz_circuit(chain, device)
+    compiled = place(ghz(5), chain, edges, device)
+    # The same gates on the same qubits in the same order; the written one also measures.
+    gates = [row for row in _instructions(written) if row[0] != "measure"]
+    assert gates == _instructions(compiled)
+    assert written.count_ops() == {"rz": 18, "sx": 9, "cz": 4, "measure": 5}
+    measured = [
+        (written.find_bit(i.qubits[0]).index, written.find_bit(i.clbits[0]).index)
+        for i in written.data
+        if i.operation.name == "measure"
+    ]
+    assert measured == [(q, bit) for bit, q in enumerate(chain)]
+
+
+def test_the_ghz_circuit_gives_all_zeros_or_all_ones() -> None:
+    # On a chain that is not in index order, so that a wrong qubit or bit would show.
+    circuit = ghz_circuit((5, 4, 3, 2), device_qubits=7)
+    counts = AerSimulator().run(circuit, shots=2000, seed_simulator=1).result().get_counts()
+    assert set(counts) == {"0000", "1111"}
+    assert 800 < counts["0000"] < 1200
+
+
+def test_each_cz_is_written_in_an_order_the_device_lists() -> None:
+    # The device lists (1, 0) and (1, 2) only: the first cz has to be turned round.
+    circuit = ghz_circuit((0, 1, 2), device_qubits=4, cz_pairs={(1, 0), (1, 2)})
+    pairs = [
+        tuple(circuit.find_bit(q).index for q in i.qubits) for i in circuit.data if i.operation.name == "cz"
+    ]
+    assert pairs == [(1, 0), (1, 2)]
+    counts = AerSimulator().run(circuit, shots=500, seed_simulator=1).result().get_counts()
+    assert set(counts) == {"000", "111"}
+    with pytest.raises(ValueError, match="no cz between qubits 1 and 2"):
+        ghz_circuit((0, 1, 2), device_qubits=4, cz_pairs={(0, 1)})
+    with pytest.raises(ValueError, match="at least two"):
+        ghz_circuit((0,), device_qubits=4)
+    with pytest.raises(ValueError, match="distinct"):
+        ghz_circuit((0, 0), device_qubits=4)
+
+
+def test_a_fingerprint_changes_with_any_instruction_and_with_nothing_else() -> None:
+    first = fingerprint(ghz_circuit((0, 1, 2, 3, 4), 156))
+    assert first == fingerprint(ghz_circuit((0, 1, 2, 3, 4), 156))
+    assert len(first) == 64
+    assert first != fingerprint(ghz_circuit((0, 1, 2, 3), 156))  # one qubit fewer
+    assert first != fingerprint(ghz_circuit((1, 2, 3, 4, 5), 156))  # other qubits
+    assert first != fingerprint(ghz_circuit((0, 1, 2, 3, 4), 133))  # another device width
+    turned = ghz_circuit((0, 1, 2, 3, 4), 156, cz_pairs={(1, 0), (1, 2), (2, 3), (3, 4)})
+    assert first != fingerprint(turned)  # one cz written the other way round
+    zeros, ones = readout_circuits(range(10), 156)
+    assert len({fingerprint(zeros), fingerprint(ones), first}) == 3
+    renamed = ghz_circuit((0, 1, 2, 3, 4), 156)
+    renamed.name = "another name"
+    assert fingerprint(renamed) == first

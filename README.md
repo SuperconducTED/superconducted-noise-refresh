@@ -123,6 +123,10 @@ run repeatedly on the device and a score for how much of the change between read
 confirms; its scoring code and a script that submits the runs exist, and no job has been run.
 The same look at the archive shows
 that readout was renewed 4.3 times a day before 2026-10-27 and 1.1 times a day from then on.
+On synthetic readings ([`results/hardware-sparse-rounds/`](results/hardware-sparse-rounds/)) the
+design needs rounds inside the series: at one round in ten days two series in three are
+inconclusive whatever the device does, and with coarser readings a moderately drifting device
+is called better less often.
 
 A draft related-work table from a full-text literature check is in
 [`docs/related-work-draft.md`](docs/related-work-draft.md). It has been spot-checked only.
@@ -169,9 +173,10 @@ hour each. `results/pilot` was produced by the scripts as they stood at commit `
 | `src/noise_refresh/experiment.py` | The staleness experiment and the sweep |
 | `src/noise_refresh/public.py` | Replays the public event table into snapshot documents |
 | `src/noise_refresh/hardware.py` | Scores readout readings of different ages against counts measured on the device |
+| `src/noise_refresh/ledger.py` | Keeps what a series of hardware runs has been charged, across starts of the script that submits them |
 | `scripts/` | One command per measurement; each writes JSON with its provenance |
 | `results/pilot/` | The pilot's output |
-| `results/stage4/`, `results/stage5/`, `results/stage3-prep/`, `results/readout-convention/`, `results/hardware-sizing/` | Exploratory output since the pilot |
+| `results/stage4/`, `results/stage5/`, `results/stage3-prep/`, `results/readout-convention/`, `results/hardware-sizing/`, `results/hardware-sparse-rounds/` | Exploratory output since the pilot |
 | `docs/hardware-preregistration.md` | The draft pre-registration of the hardware test |
 | `docs/implementations/` | One document per change: why, how, the mathematics, how it was verified |
 | `docs/lessons-learned.md` | Pitfalls found so far and what now guards each one; what is still not verified |

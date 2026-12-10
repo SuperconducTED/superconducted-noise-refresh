@@ -27,12 +27,19 @@ The test measures how much of the change between readings the device confirms.
   the same for the whole series.
 - Two circuits on those qubits, written directly in the device's gates so that no transpiler
   pass changes them. Zeros: measure all ten. Ones: an `x` on each, then measure all ten.
-- One run is one Sampler job holding both circuits, with the same number of shots each.
+- A third circuit, decided by the author on 2026-12-10: a GHZ state on the first five qubits of
+  the chain, 0 to 4, measured. It is written in the device's gates (`rz`, `sx`, `cz`) and is,
+  instruction for instruction, the study's "GHZ, 5 qubits" circuit
+  (`noise_refresh.hardware.ghz_circuit`; a test asserts the identity). It takes no part in the
+  primary outcome or the verdict; section 6 says what is reported from it.
+- One run is one Sampler job holding the three circuits, with the same number of shots each. A
+  fingerprint of each circuit sent is stored with every run.
 - Options, stated even where they are the default: no gate twirling, no measurement twirling,
   no dynamical decoupling, no error mitigation, the device's default repetition delay, qubits
   initialised before each shot, classified measurement.
 - Schedule: runs are submitted at fixed UTC times every day for a fixed number of days from
-  the first job. Proposed: 2 runs a day (06:00 and 18:00 UTC), 21 days, 16,384 shots.
+  the first job. Proposed: 2 runs a day (06:00 and 18:00 UTC) and 21 days. Shots: 8,192,
+  decided by the author on 2026-12-10 (section 8 says why not 16,384).
 - Stored with each run: the job identifier, the times the service reports for it, the options
   sent, the counts of both circuits, and the device properties as served at submission.
 - Counts and saved properties stay outside the repository and unopened until the series has
@@ -42,7 +49,10 @@ Jobs are submitted by the author from the author's own IBM Quantum account. No c
 enters the repository.
 
 No job has been run. `scripts/hardware_collect.py` submits the runs and stores what comes back
-without opening it; it has run only against a simulated device. On 2026-11-14 a pilot on an
+without opening it; it has run only against a simulated device. Since 2026-12-09 a series is a
+scheduler starting `hardware_collect.py --once` at the fixed times: each start submits one run
+and exits, and what has been charged is kept in a ledger beside the runs, so the budget holds
+across starts (`docs/implementations/2026-12-09-collector-single-run-and-ledger.md`). On 2026-11-14 a pilot on an
 account shared with another experiment was prepared and then not run: the service reported
 that account's usage period as a rolling 28 days, so any use would have come out of the other
 experiment's allowance. Nothing was submitted; only the account's usage figures and the
@@ -54,7 +64,11 @@ A reading is one qubit's `prob_meas0_prep1` or `prob_meas1_prep0` with the calib
 the device attaches to it.
 
 - Newest reading of a run: the latest reading calibrated before the job started executing, by
-  the time the service reports.
+  the time the service reports. Proposed on 2026-12-09, and the author's to settle: that time
+  is the start of the first execution span in the job's result, in UTC, which
+  `scripts/hardware_collect.py` now stores with each run. It is not the job's `running`
+  timestamp: in the trial job of that day the service marked the job as running at 09:38:22
+  and the device ran its circuits from 09:40:25 to 09:40:27.
 - Old reading at lag L: the latest reading calibrated at least L before that moment.
 - Lags: 168 hours is primary, the lag of H3 to H5. 6, 24 and 720 hours are secondary.
 - Age is counted from the reading's own calibration date, not from the time a snapshot was
@@ -96,10 +110,17 @@ Proposed margin: 0.25, that is, the device confirms less than a quarter of the c
 readings.
 
 Coded and tested in `noise_refresh.hardware` before any count exists: the measured
-frequencies, the offset, the contrast, the share, the interval and the verdict. Not yet coded:
-choosing the newest and the old reading by calibration date, assigning runs to days, and the
-14-day minimum of section 7. They are written before registration, and the registration commit
-records them together with the script that submits the runs.
+frequencies, the offset, the contrast, the share, the interval and the verdict, and since
+2026-12-09 the choice of the newest and the old reading by calibration date (`readings_at`),
+the assignment of runs to UTC days (`utc_days`) and the 14-day minimum of section 7
+(`primary_outcome`). Not yet coded: the script that reads the stored runs and prints the
+outcome, because where the readings come from is open (section 9, item 4) and the form of a
+job's timing record is not known until a job has run. The registration commit records the
+analysis together with the script that submits the runs.
+
+Proposed, and the author's to settle before registration: where one calibration date carries
+two values among the stored documents, the first document's value is taken and the number of
+such entries is reported. That is what the code does now.
 
 The score reads the two assignment probabilities themselves and builds no model, so the open
 choices of model and of unusable qubits (`PROTOCOL.md` section 7, decisions 2 and 3) do not
@@ -129,6 +150,13 @@ The hypothesis receives its number in `PROTOCOL.md` section 4 when the author re
 - The error of the newest reading against its age at the run.
 - The total variation between the measured output frequencies of the first five chain qubits
   and the output the readings predict, with the sampling floor beside it.
+- From the GHZ circuit (added 2026-12-10; proposed, and the author's to settle before
+  registration): the total variation between the measured output frequencies and the output of
+  the study's model built from the newest calibration, and from one 168 hours older, per run,
+  with the sampling floor of 8,192 shots beside both; and the same distances between the two
+  models. Which model that is waits for decisions 1 to 3 of `PROTOCOL.md` section 7, and the
+  model needs gate errors and T1 and T2 of their own ages, so this part cannot be coded before
+  those decisions and the source of the readings (section 9, item 4) are settled.
 
 ## 7. Exclusions and stopping
 
@@ -146,7 +174,9 @@ The hypothesis receives its number in `PROTOCOL.md` section 4 when the author re
 
 What the device does is unknown, so the archived readings were replayed under six assumptions
 about it (`scripts/hardware_sizing.py`, 300 simulated series each). The table is for the
-proposed design: 168 hours, 2 runs a day, 21 days, 16,384 shots, margin 0.25.
+design as first proposed: 168 hours, 2 runs a day, 21 days, 16,384 shots, margin 0.25. The series
+will run at 8,192 shots, which was not simulated; it lies between the 4,096 and the 16,384 that
+were, and the verdicts did not differ between those.
 
 | Assumed device | Better | No advantage | Inconclusive | Share, median [5%, 95%] |
 | --- | --- | --- | --- | --- |
@@ -187,6 +217,20 @@ were 1.1 a day, 16 of 19 on the 1/1024 grid, and none after 2026-11-09. The simu
 lie almost entirely before that day, so the sizing describes the earlier pattern. If the later
 one continues, readings are renewed about once a day and each is a coarser estimate.
 
+How few rounds the design tolerates was simulated on synthetic readings, with no device and no
+archive (`scripts/hardware_sparse_rounds.py`, `results/hardware-sparse-rounds`, added
+2026-12-09). The device there is invented and matches the archive's changes in no row, so only
+what holds for every device simulated is taken from it. From one round in two days upwards
+every day has a share, and a device that never moves is called "no advantage" in 89% to 98% of
+300 series and wrongly "better" in 2% to 7%. At one round in ten days about half the days have
+no share and two series in three are inconclusive whatever the device does; with no round
+inside the lag and the series no day has a share. For a device that moves, the share and the
+verdict depend on how much it moves and on the shots behind a reading: at one round a day and a
+moderate drift, "better" in every series with 4,096-shot readings and in 77% with 1,024-shot
+ones. Whether the device renews its readout now is held-out information and has not been looked
+at. Proposed, and open with the items of section 9: a condition for starting the series,
+checked on the calibration dates of the chain's readout alone and without reading a value.
+
 Cost. One shot repeats every 251.7 microseconds (default delay, `x` and `measure`), so a run
 of two circuits executes in 2.1 seconds at 4,096 shots, 8.2 at 16,384 and 33.0 at 65,536. The
 proposed series of 42 runs executes in 5.8 minutes. This is shots times the repetition period;
@@ -194,13 +238,37 @@ what the service charges for a job is not known here. The account checked on 202
 allowed 600 seconds in any 28 days, which would cover the series only if the charge stays close
 to the execution time.
 
+One job has been run (2026-12-09, the author's own account, the small first job of the
+collector: two circuits, 1,024 shots, ten qubits). Only its status, its charge, its times and
+the yes or no on validity were read; its counts and saved properties are unopened. The service
+reported 0.529 seconds of circuit execution, one execution span of 1.607 seconds, and a charge
+of 3 seconds, which is what the account's remaining usage fell by. A job therefore costs more
+than its execution time, by something between 1.4 and 2.5 seconds here; whether that part
+grows with the shots is not known from one job. If it does not, a run of 16,384 shots executes
+in 8.5 seconds and is charged about 11, and 42 runs about 462 of the 537 seconds that remain
+after the reserve; a run of 8,192 shots is charged about 7, and 42 runs about 294.
+
+The author chose 8,192 shots with the GHZ circuit over 16,384 shots without it (2026-12-10).
+Three circuits of 8,192 shots execute in about 6.4 seconds; on the same assumption a run is
+charged 8 to 9 seconds and 42 runs 336 to 378 of the 537. Three circuits of 16,384 shots would
+need 630 to 672 and do not fit. What is given up is resolution within small changes: for a
+device exactly at the newest reading the share within small changes reads 0.51 at 4,096 shots
+and 0.67 at 16,384.
+
+A job of this size was run on 2026-12-10, into the trial folder and apart from the series: three
+circuits of 8,192 shots executed in 6.36 seconds, in one execution span of 7.47 seconds, and
+were charged 9 seconds. With the first job (0.53 seconds executed, 3 charged) the charge is the
+execution time plus about 2.5 seconds, rounded up. 42 runs are then 378 seconds. The account
+has 588 seconds left in its rolling 28 days, 528 after the reserve, so the series leaves about
+150 seconds unused. Of this job too, only status, charge, times and validity were read.
+
 ## 9. Open before registration
 
 | # | Item | Proposed | Whose |
 | --- | --- | --- | --- |
-| 1 | Shots, runs a day, days | 16,384; 2; 21 | Author, once the allowance is known |
-| 2 | The account the series runs from. The one checked on 2026-11-14 reaches `ibm_fez` and is allowed 600 seconds in a rolling 28 days, but another experiment runs from it; a second account is expected | The second account, once its allowance and its access to `ibm_fez` are checked | Author |
-| 3 | What the service charges for one run | One trial job on that account before registration, of which only the reported usage is read. None has been run | Author |
+| 1 | Shots, runs a day, days. Shots decided on 2026-12-10: 8,192, with a GHZ circuit as a third circuit of every run. Runs a day and days are still proposals | 8,192 (decided); 2; 21 | Author |
+| 2 | The account the series runs from. The one checked on 2026-11-14 reaches `ibm_fez` and is allowed 600 seconds in a rolling 28 days, but another experiment runs from it; a second account is expected. On 2026-12-09 the author stated that a second account, separate from that one, holds 10 minutes of processor time and reaches `ibm_fez`; `--check` on that account, saved as `noise-refresh`, reported at 09:35 UTC the same day: open plan, 0 of 600 seconds consumed (the service calls them 10 RU), a usage period of 28 days ending at the moment of the request, which is a rolling window, and `ibm_fez` operational | The second account, `noise-refresh`; allowance and access checked on 2026-12-09 | Author |
+| 3 | What the service charges for one run | One trial job on that account before registration, of which only the reported usage is read. Settled: 3 seconds for two circuits of 1,024 shots on 2026-12-09, and 9 seconds for a run of the series' own size on 2026-12-10 (section 8) | Author |
 | 4 | Where the readings come from | See below | Author |
 | 5 | The margin and the pass rule | 0.25; section 5 | Author |
 | 6 | The primary lag | 168 hours | Author |
@@ -218,6 +286,14 @@ date inside the exploratory period, compared with the archived file of that time
 it without reading held-out data. Proposed: the author's own account if that check passes, and
 the archive otherwise.
 
+Tried on 2026-12-10 from the author's account: asked for `ibm_fez` at 2026-11-01 12:00 UTC, a
+date inside the exploratory period, the service returned a document last updated at 11:48 UTC
+that day, with the chain's readout calibrated at 01:37 UTC and every readout date before the
+moment asked for. So the service does answer for a past date. Only dates were read; the values
+were not compared with the archived file of that time, which needs the archive's export. A
+series that starts with no stored documents of its own can therefore still obtain the reading
+168 hours before each of its runs.
+
 Item 7. A job on `ibm_fez` returns counts, and uses calibration, from after the cut-off of
 `PROTOCOL.md` section 3. Proposed: jobs may start once this document is registered; counts and
 saved properties are stored unopened, and nothing is scored until both the series has ended
@@ -226,11 +302,18 @@ job, which shortens the series that fits before the end of the year.
 
 ## 10. What the test cannot show
 
-- It is about readout only. It says nothing about stale gate errors or stale T1 and T2.
+- Its verdict is about readout only. It says nothing about stale gate errors or stale T1 and T2.
+  The GHZ circuit is reported beside it without a verdict: one circuit on five qubits, compared
+  with a model whose form is itself undecided, cannot carry one.
 - It covers ten qubits of one device, prepared all in 0 or all in 1.
 - Measuring ten qubits together may differ from the calibration's own procedure, which the
   archive does not describe. A constant difference is estimated and removed (the offset); a
   difference that varies from run to run is not, and lowers the share.
+- The offset cannot tell a constant difference of the measurement from a gap between two
+  readings that keeps one sign through the series. For a qubit whose newest reading stands the
+  same amount above its old one in every run, half the gap is removed and the entry confirms
+  nothing, even if the device sits at the newest reading (added 2026-12-09; a test states it).
+  This lowers the share where readings are renewed rarely.
 - The measured value includes the error of the `x` gate and decay during the measurement.
 - A device that confirms the readings confirms the model's readout input. It does not confirm
   the model's output on other circuits.

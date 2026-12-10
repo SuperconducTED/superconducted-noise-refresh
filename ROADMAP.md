@@ -113,9 +113,14 @@ comes out.
 Exists (2026-11-14): a draft pre-registration, `docs/hardware-preregistration.md`, with its
 scoring code (`noise_refresh.hardware`) and a sizing simulation on the exploratory archive
 (`results/hardware-sizing`), and `scripts/hardware_collect.py`, which submits the runs and
-has run only against a simulated device. Still to do: the nine open items the draft lists, an
-account of the author's own to run from, the parts of the analysis that pick readings by date,
-the registration commit, and the series itself.
+has run only against a simulated device. Added 2026-12-09: the parts of the analysis that pick
+readings by calibration date, assign runs to UTC days and apply the 14-day minimum, and a
+synthetic sizing of the design under rare readout rounds (`results/hardware-sparse-rounds`).
+The budget for the series is 10 minutes of processor time on an account that reaches
+`ibm_fez`. The script that submits the runs can now be started once per run by a scheduler,
+with its charges kept in a ledger. One trial job ran on 2026-12-09 (3 seconds charged). Decided on
+2026-12-10: 8,192 shots and a 5-qubit GHZ circuit as a third circuit of every run. Still to do: the nine open items the draft lists, what one job is charged, the
+script that reads the stored runs, the registration commit, and the series itself.
 
 ### Stage 7. Course deliverable (end of the Fall 2026 semester)
 

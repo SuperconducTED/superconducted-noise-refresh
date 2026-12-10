@@ -27,14 +27,25 @@ favouring either reading, for scoring with the absolute loss after removing it.
 
 Nothing here talks to a device; ``scripts/hardware_collect.py`` does, with the two circuits
 built here. The module holds the scoring so that it is fixed, and tested, before any count
-exists. Which reading is the newest and which the old one for a run, and
-which day a run belongs to, are decided by the caller.
+exists.
+
+Which reading is the newest and which the old one for a run is decided by each reading's own
+calibration date (:func:`readings_at`), and the day a run belongs to is the UTC day on which
+it started executing (:func:`utc_days`). :func:`primary_outcome` puts the pieces together into
+the one number and the one verdict the pre-registration names. All times are UTC, and
+:func:`to_utc` refuses a time that does not say which zone it is in.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+import hashlib
+import itertools
+import json
+import math
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -42,6 +53,8 @@ from qiskit import QuantumCircuit
 
 FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
+IntArray = npt.NDArray[np.int_]
+TimeArray = npt.NDArray[np.datetime64]
 
 # The order of the last axis of every reading and measurement in this module.
 READOUT_FIELDS: tuple[str, str] = ("prob_meas0_prep1", "prob_meas1_prep0")
@@ -67,6 +80,70 @@ def readout_circuits(qubits: Sequence[int], device_qubits: int) -> tuple[Quantum
     for circuit in (zeros, ones):
         circuit.measure(list(qubits), list(range(len(qubits))))
     return zeros, ones
+
+
+def ghz_circuit(
+    qubits: Sequence[int], device_qubits: int, cz_pairs: Collection[tuple[int, int]] | None = None
+) -> QuantumCircuit:
+    """A GHZ state on a chain of physical qubits, measured, written in the device's own gates.
+
+    ``qubits`` must be a chain: each one coupled to the next. The circuit is a Hadamard on the
+    first qubit and a controlled-NOT from each qubit to the next, spelled out as ``rz``, ``sx``
+    and ``cz`` (a Hadamard is ``rz(pi/2) sx rz(pi/2)``; a controlled-NOT is a ``cz`` between two
+    Hadamards on its target). Instruction for instruction it is what ``circuits.place`` compiles
+    ``circuits.ghz`` to, which a test asserts, so the device runs the circuit the study
+    simulates. Writing it out means no transpiler pass stands between this function and the
+    device. Qubit ``qubits[i]`` is measured into classical bit ``i`` of a register named ``c``.
+
+    ``cz_pairs`` are the ordered pairs on which the device lists ``cz``. A ``cz`` acts the same
+    on both orders, so each one is written in an order the device lists. Without ``cz_pairs``
+    the chain's own order is used. Raises ``ValueError`` on fewer than two qubits, a repeated or
+    out-of-range qubit, or a neighbouring pair the device does not list.
+    """
+    if len(qubits) < 2:
+        raise ValueError("a GHZ state needs at least two qubits")
+    if len(set(qubits)) != len(qubits) or not all(0 <= q < device_qubits for q in qubits):
+        raise ValueError(f"qubits must be distinct and below {device_qubits}: {list(qubits)}")
+    circuit = QuantumCircuit(device_qubits, len(qubits), name="ghz")
+
+    def hadamard(q: int) -> None:
+        circuit.rz(math.pi / 2, q)
+        circuit.sx(q)
+        circuit.rz(math.pi / 2, q)
+
+    hadamard(qubits[0])
+    for control, target in itertools.pairwise(qubits):
+        pair = (control, target)
+        if cz_pairs is not None and pair not in cz_pairs:
+            pair = (target, control)
+            if pair not in cz_pairs:
+                raise ValueError(f"the device lists no cz between qubits {control} and {target}")
+        hadamard(target)
+        circuit.cz(*pair)
+        hadamard(target)
+    circuit.measure(list(qubits), list(range(len(qubits))))
+    return circuit
+
+
+def fingerprint(circuit: QuantumCircuit) -> str:
+    """A SHA-256 of the circuit's instructions: name, qubits, classical bits and parameters.
+
+    Two circuits with the same fingerprint send the device the same instructions in the same
+    order. Stored with every run, it shows that the series ran one circuit throughout.
+    Parameters are rounded to twelve decimals, so the value does not depend on the last bit of
+    a floating-point angle.
+    """
+    listing = [
+        [
+            instruction.operation.name,
+            [circuit.find_bit(q).index for q in instruction.qubits],
+            [circuit.find_bit(c).index for c in instruction.clbits],
+            [round(float(p), 12) for p in instruction.operation.params],
+        ]
+        for instruction in circuit.data
+    ]
+    text = json.dumps([circuit.num_qubits, circuit.num_clbits, listing])
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def prepared_values_read(
@@ -220,3 +297,189 @@ def verdict(share: Share, margin: float) -> str:
     if share.high < margin:
         return VERDICTS[1]
     return VERDICTS[2]
+
+
+# -------------------------------------------------------------------------------------------
+# Which reading belongs to a run, and which day a run belongs to.
+# -------------------------------------------------------------------------------------------
+
+_NOT_A_TIME = np.datetime64("NaT")
+_MICROSECOND = timedelta(microseconds=1)
+_EPOCH = datetime.fromisoformat("1970-01-01T00:00:00+00:00")
+
+
+def to_utc(moments: Iterable[datetime | str | None]) -> TimeArray:
+    """Moments as UTC ``datetime64[us]``; ``None`` becomes ``NaT``.
+
+    A moment is a ``datetime`` or ISO 8601 text, and it must say which zone it is in (an
+    offset or ``Z``). Stored dates may be written with any offset, and one written without an
+    offset cannot be placed on a UTC day. Raises ``ValueError`` on such a time.
+    """
+    converted = []
+    for moment in moments:
+        if moment is None:
+            converted.append(_NOT_A_TIME)
+            continue
+        parsed = datetime.fromisoformat(moment) if isinstance(moment, str) else moment
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError(f"{moment!r} does not say which time zone it is in")
+        # Whole microseconds since the epoch: exact, and free of the local zone.
+        converted.append(np.datetime64((parsed - _EPOCH) // _MICROSECOND, "us"))
+    return np.array(converted, dtype="datetime64[us]")
+
+
+def document_readings(
+    documents: Sequence[Mapping[str, Any]], qubits: Sequence[int]
+) -> tuple[TimeArray, FloatArray]:
+    """The readout readings of ``qubits`` in each device-properties document, with their dates.
+
+    ``documents`` are properties in the device's own layout: ``document["qubits"][q]`` is a
+    list of entries with ``name``, ``value`` and ``date``. Returns ``(calibrated, value)``, both
+    shaped ``[document, qubit, field]`` with the fields in the order of :data:`READOUT_FIELDS`.
+    A reading a document does not carry is ``NaT`` and ``nan``.
+    """
+    shape = (len(documents), len(qubits), len(READOUT_FIELDS))
+    calibrated = np.full(shape, _NOT_A_TIME, dtype="datetime64[us]")
+    value = np.full(shape, np.nan)
+    for d, document in enumerate(documents):
+        for i, q in enumerate(qubits):
+            for entry in document["qubits"][q]:
+                if entry.get("name") in READOUT_FIELDS and entry.get("value") is not None:
+                    k = READOUT_FIELDS.index(entry["name"])
+                    calibrated[d, i, k] = to_utc([entry.get("date")])[0]
+                    value[d, i, k] = float(entry["value"])
+    return calibrated, value
+
+
+@dataclass(frozen=True)
+class Readings:
+    """For each run, qubit and field: the reading chosen, and when it was calibrated.
+
+    ``value`` is ``nan`` and ``calibrated`` is ``NaT`` where no reading qualifies. ``conflicts``
+    counts the entries whose chosen calibration date appears with more than one value among the
+    documents; the first document's value is the one kept.
+    """
+
+    value: FloatArray
+    calibrated: TimeArray
+    conflicts: int
+
+
+def readings_at(
+    calibrated: TimeArray, value: FloatArray, moments: TimeArray, lag_hours: float = 0.0
+) -> Readings:
+    """The latest reading calibrated early enough before each of ``moments``.
+
+    ``calibrated`` and ``value`` are shaped ``[document, qubit, field]``: what each stored
+    document reports and the calibration date the device attached to it. The same reading
+    usually appears in many documents; the order of the documents matters only where one date
+    carries two values. ``moments`` is when each run started executing.
+
+    With ``lag_hours == 0`` a reading qualifies when it was calibrated before the moment: this
+    is the newest reading of a run. With ``lag_hours > 0`` it qualifies when it was calibrated
+    at least that long before the moment: this is the old reading. Among those that qualify
+    the latest calibration date is taken, so a reading's age is counted from its own date and
+    never from the time a document was stored.
+
+    Returns values and dates shaped ``[run, qubit, field]``. Raises ``ValueError`` on a
+    negative lag or on shapes that do not match.
+    """
+    if lag_hours < 0.0:
+        raise ValueError("lag_hours must not be negative")
+    calibrated = np.asarray(calibrated, dtype="datetime64[us]")
+    value = np.asarray(value, dtype=float)
+    moments = np.asarray(moments, dtype="datetime64[us]")
+    if calibrated.shape != value.shape or calibrated.ndim != 3:
+        raise ValueError("calibrated and value must both be shaped [document, qubit, field]")
+    if np.isnat(moments).any():
+        raise ValueError("every run needs the moment it started executing")
+    limits = moments - np.timedelta64(round(lag_hours * 3.6e9), "us")
+    side = "left" if lag_hours == 0.0 else "right"  # strictly before, or at least the lag before
+
+    shape = (len(moments), *calibrated.shape[1:])
+    chosen = np.full(shape, np.nan)
+    dates = np.full(shape, _NOT_A_TIME, dtype="datetime64[us]")
+    conflicts = 0
+    for q in range(calibrated.shape[1]):
+        for k in range(calibrated.shape[2]):
+            present = ~np.isnat(calibrated[:, q, k]) & np.isfinite(value[:, q, k])
+            order = np.argsort(calibrated[present, q, k], kind="stable")
+            when, what = calibrated[present, q, k][order], value[present, q, k][order]
+            last = np.searchsorted(when, limits, side=side) - 1
+            for r in np.flatnonzero(last >= 0):
+                # Every document that carries this calibration date, in the order given.
+                first = int(np.searchsorted(when, when[last[r]], side="left"))
+                chosen[r, q, k], dates[r, q, k] = what[first], when[first]
+                conflicts += bool(np.any(what[first : last[r] + 1] != what[first]))
+    return Readings(chosen, dates, conflicts)
+
+
+def utc_days(moments: TimeArray) -> tuple[IntArray, int]:
+    """The UTC day each run started executing on, counted from the day of the earliest run.
+
+    Returns ``(day, days)``: the day index of each run and the number of days from the first
+    run's day to the last run's, both included. A day without a run is counted in ``days``.
+    """
+    moments = np.asarray(moments, dtype="datetime64[us]")
+    if moments.size == 0 or np.isnat(moments).any():
+        raise ValueError("every run needs the moment it started executing")
+    whole = moments.astype("datetime64[D]")
+    day = (whole - whole.min()).astype(np.int_)
+    return day, int(day.max()) + 1
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """The registered primary outcome of the readout test.
+
+    ``share`` is ``None`` when no day has a share. ``usable`` and ``left_out`` count the
+    entries (run, qubit, field) that were scored and that were excluded; ``offset`` is the
+    constant difference removed from the measurement, per qubit and field.
+    """
+
+    share: Share | None
+    verdict: str
+    usable: int
+    left_out: int
+    offset: FloatArray
+
+
+def primary_outcome(
+    measured: FloatArray,
+    newest: FloatArray,
+    old: FloatArray,
+    day: IntArray,
+    days: int,
+    *,
+    margin: float,
+    minimum_days: int = 14,
+    level: float = 0.90,
+    resamples: int = 10_000,
+    seed: int = 0,
+) -> Outcome:
+    """The median over days of the day's confirmed share, its interval and its verdict.
+
+    ``measured``, ``newest`` and ``old`` are shaped ``[run, qubit, field]``; ``day`` is each
+    run's day and ``days`` their number, as :func:`utc_days` gives them. The steps are those of
+    the pre-registration: leave out entries where a reading is missing or at 0.5 or above;
+    remove the symmetric offset; score with the absolute loss; sum contrast and change by day;
+    take the median over the days that have a share; bootstrap over days.
+
+    The verdict is ``inconclusive`` by rule when fewer than ``minimum_days`` days have a share,
+    whatever the interval says: with few days the percentile interval is too narrow.
+    """
+    measured, newest, old = (np.asarray(a, dtype=float) for a in (measured, newest, old))
+    if not measured.shape == newest.shape == old.shape or measured.ndim != 3:
+        raise ValueError("measured, newest and old must all be shaped [run, qubit, field]")
+    if len(day) != len(measured):
+        raise ValueError("day must name one day per run")
+    mask = usable(newest, old) & np.isfinite(measured)
+    offset = symmetric_offset(measured, newest, old, mask)
+    top = sums_by_day(contrast(measured - offset, newest, old, "absolute"), mask, day, days)
+    bottom = sums_by_day(reading_change(newest, old, "absolute"), mask, day, days)
+    counted, left_out = int(mask.sum()), int((~mask).sum())
+    if not (bottom > 0.0).any():
+        return Outcome(None, VERDICTS[2], counted, left_out, offset)
+    share = confirmed_share(top, bottom, statistic="typical", level=level, resamples=resamples, seed=seed)
+    decided = verdict(share, margin) if share.days >= minimum_days else VERDICTS[2]
+    return Outcome(share, decided, counted, left_out, offset)

@@ -85,6 +85,10 @@ Added 2026-11-14. No job has been run; these come from the archive and from a si
 | A reading's age is counted from its own calibration date. When a file is archived the chain's readout is a median of 3.8 hours old, and over 18.6 hours in 5% of 120 files. | `docs/hardware-preregistration.md` section 3 |
 | A percentile bootstrap over 7 days is too narrow: a device with no advantage was called better in 9% of simulated series, against 3% at 14 days. | The 14-day minimum in `docs/hardware-preregistration.md` section 7 |
 | The number of shots did not change the simulated verdict between 4,096 and 65,536. It changes how well small changes are resolved. | `results/hardware-sizing/README.md` |
+| The symmetric offset cannot tell a constant difference of the measurement from a gap between two readings that keeps one sign through the series: half the gap is removed and the entry confirms nothing. It is harmless where the gap changes sign from run to run (added 2026-12-09). | `test_the_offset_absorbs_a_change_that_keeps_one_sign_through_the_series`; `docs/hardware-preregistration.md` section 10 |
+| The design needs rounds inside the series. On synthetic readings, at one round in ten days about half the days have no share and two series in three are inconclusive whatever the device does (added 2026-12-09). | `results/hardware-sparse-rounds/README.md` |
+| In a simulated device, do not tie how much it drifts to how often it is calibrated. A first version stepped the device at every round and reported "better" in at least 93% of series from one round a day; with the drift set apart from the rounds, the same design gives 100% or 77% at a moderate drift, by the shots behind a reading. Print the size of the simulated changes beside the archive's (added 2026-12-09). | `scripts/hardware_sparse_rounds.py`; `results/hardware-sparse-rounds/README.md`, Limits |
+| A date without a time zone cannot be placed on a UTC day, and a date read as local time moves a run across midnight. Every time goes through one conversion that refuses a date without an offset (added 2026-12-09). | `hardware.to_utc`; `test_times_are_placed_in_utc_whatever_offset_they_are_written_with` |
 
 ## Running on the device
 
@@ -93,12 +97,19 @@ Added 2026-11-14. No job has been run; these come from preparing one.
 | Lesson | Held in |
 | --- | --- |
 | The service's usage period is a rolling 28 days: the end it reports is the moment of the request. A range on a dashboard is that window on that day, not a cycle with a reset, and unused time does not expire. Ask twice, a minute apart, before planning around a reset. | `scripts/hardware_collect.py --check` prints the period |
+| The service reports an allowance in seconds and in RU side by side: 600 seconds are 10 RU, so one RU is one minute of processor time. In a rolling 28 days a 21-day series and its trial job share one allowance; nothing is given back until 28 days after a job (added 2026-12-09). | `scripts/hardware_collect.py --check` prints both figures |
+| A job's `running` timestamp is when the service takes the job up, not when the device runs it: in the first job the two were two minutes apart. The device's own record is the execution spans in the result's metadata, which the client documents as UTC and returns without a zone (added 2026-12-09). | `executed` in `scripts/hardware_collect.py` attaches the zone and stores the spans; `docs/hardware-preregistration.md` section 3 |
+| A job is charged more than it executes, by about 2.5 seconds whatever its size: two circuits of 1,024 shots executed in 0.53 seconds and were charged 3, three circuits of 8,192 shots executed in 6.36 and were charged 9. For the first job, the account's remaining seconds fell by 3, while its RU figure rose by 0.037, which is not 3 seconds at 60 seconds an RU. Budget on the seconds the service reports as remaining (added 2026-12-09). | `docs/hardware-preregistration.md` section 8; the script reads `usage_remaining_seconds` |
+| The service answers a request for a device's properties at a past date (`backend.properties(datetime=...)`): asked for a moment five weeks back, it returned the document in force then, every readout date before that moment. Its dates carry the offset of the computer that asked, not UTC (added 2026-12-10). | `docs/hardware-preregistration.md` section 9, item 4; `hardware.to_utc` |
+| The collector's first job against the service ran as written: the options were accepted, the charge was final within the wait, and the ledger closed the run (added 2026-12-09). | `docs/implementations/2026-12-09-collector-single-run-and-ledger.md` |
 | An API key's identifier (`ApiKey-` and 36 characters, 43 in all) is not the key (44 characters, shown once when it is created). With the identifier the service answers "Provided API key could not be found". | This file |
-| Pasting into a hidden prompt does not work in the Windows console, and copying a command to paste it replaces a key held in the clipboard. A save command that pauses, then reads the clipboard and prints only the length, avoids both. | This file |
+| Pasting into a hidden prompt does not work in the Windows console, and copying a command to paste it replaces a key held in the clipboard. A save command that pauses, then reads the clipboard and prints only the length, avoids both. | `scripts/save_account.py` |
 | The client's `job.usage()` returns 0 while the service still marks the charge as pending. A budget kept on it overspends. | `charge_of` in `scripts/hardware_collect.py` |
 | The simulated device reports a job's status as an enum and the service as a string. A loop that compares with strings never ends on the simulated one. | `state` in `scripts/hardware_collect.py` |
 | The client's `active_account()` returns the saved key. A script whose output is shared must not call it, and a usage report is printed without its instance fields. | `scripts/hardware_collect.py` |
 | A workflow in a public repository has a public log and artifacts. Counts and calibration values would have to be encrypted before upload. | `docs/implementations/2026-11-14-hardware-collection-script.md` |
+| A script that keeps its budget in memory forgets it when it is started again, and a script that dies after submitting leaves a job nobody is counting. The charge is written to a file at submission, at its expected size, and corrected when the job ends; a run whose end was never seen stops the next start (added 2026-12-09). | `noise_refresh.ledger`; `tests/test_ledger.py` |
+| When a dry run's output is filtered for a few words, a failure is filtered out with it. One dry run died unseen that way; keep the whole output of anything that submits (added 2026-12-09). | `docs/implementations/2026-12-09-collector-single-run-and-ledger.md`, Verification |
 
 ## Reproducibility and tooling
 
@@ -123,17 +134,22 @@ Added 2026-11-14. No job has been run; these come from preparing one.
 
 ## Not verified
 
-- Continuous integration has never run, because it triggers on `main` and on pull requests. Python
-  3.11 is untested.
+- Continuous integration ran for the first time on 2026-12-09, on `main` at `7eb5604`, and passed
+  on Python 3.11 and 3.12. It has not run on anything written since.
 - The bound and the sweep circuits were scored on the data they were developed on.
 - No treatment of the flagged failed calibrations has been tested, including the
   `snapshot_update_time` lead.
-- Nothing has been run on hardware. The sizing of the hardware test assumes six behaviours of
-  the device and none is known to hold. What the service charges for a job, and whether it
-  answers a request for a device's properties at a past date, have not been tried. The script
-  that submits runs has run only against a simulated device.
+- One job has been run on hardware, on 2026-12-09: the collector's small first job, of which
+  only status, charge, times and validity were read. Nothing has been scored. The sizing of the
+  hardware test assumes six behaviours of the device and none is known to hold. Two
+  jobs have now run (the second on 2026-12-10, of the series' own size). Whether the documents
+  the service returns for a past date equal the archived ones has not been checked. Cancellation at the stop time and
+  `--once` have run only against a simulated device.
 - `docs/related-work-draft.md` rests on one reading per paper for most rows; its header says which
-  sources have been checked. One repository named in an earlier novelty check has not been read.
+  sources have been checked. Of the repository named in an earlier novelty check, the README was
+  read on 2026-12-09 and nothing else: a course project that simulates queue delays of 1 to 48
+  hours on three machines, scores layout choices against the ideal output, and says a paper is
+  being written. The draft's own entry on it has not been rewritten.
 - The literature search reports that Kourousias et al. (arXiv:2610.09931) argue that checks on one
   field at a time do not compose. That argument bears on refreshing one family at a time and has not
   been read.
