@@ -153,9 +153,13 @@ def run_sweep(
 
     The eight models of an evaluation file are built once, for the union of all chains, and
     shared by every case; a model's errors on qubits a circuit does not touch do not reach its
-    output. Readout is each model's own (``outcome.model_assignment``), so a qubit the engine
-    skips is read out without error, exactly as the model would in a sampled run. This differs
-    from ``run_staleness``, which takes readout from the snapshot for every chain qubit.
+    output. Each model simulates all the circuits in one simulator call
+    (``outcome.exact_distributions``), which gives the same distributions as one call each and
+    is several times faster, because a call with a noise model has a fixed cost.
+
+    Readout is each model's own (``outcome.model_assignment``), so a qubit the engine skips is
+    read out without error, exactly as the model would in a sampled run. This differs from
+    ``run_staleness``, which takes readout from the snapshot for every chain qubit.
 
     Returns ``{"records": [one per case], "skipped": [files no model could be built for]}``.
     """
@@ -210,18 +214,23 @@ def run_sweep(
         except ValueError as error:
             skipped.append({"stamp": compact.stamps[index], "reason": str(error)})
             continue
-        for case, (placed, places, ideal), record in zip(cases, prepared, records, strict=True):
+        batch = [(placed, case.chain) for case, (placed, _, _) in zip(cases, prepared, strict=True)]
 
-            def distribution(model, placed=placed, chain=case.chain):
-                base = exact_distribution(placed, chain, model, None)
-                return apply_readout(base, model_assignment(model, chain))
+        def distributions(model, batch=batch):
+            return [
+                apply_readout(base, model_assignment(model, case.chain))
+                for base, case in zip(exact_distributions(batch, model), cases, strict=True)
+            ]
 
-            fresh = distribution(current_model)
+        fresh_of = distributions(current_model)
+        old_of = {kind: distributions(models[kind]) for kind in kinds}
+        for position, ((_, places, ideal), record) in enumerate(zip(prepared, records, strict=True)):
+            fresh = fresh_of[position]
             record["evaluated"].append(compact.stamps[index])
             record["noise_effect"].append(total_variation(fresh, ideal))
             record["sampling_floor"].append(sampling_floor(fresh, shots, rng))
             for kind in kinds:
-                record["measured"][kind].append(total_variation(fresh, distribution(models[kind])))
+                record["measured"][kind].append(total_variation(fresh, old_of[kind][position]))
                 bound = output_shift_bound(places, current, variants[kind])
                 record["bound"][kind].append(bound.total)
                 if kind == "stale":

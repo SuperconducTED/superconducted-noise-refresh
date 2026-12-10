@@ -7,7 +7,15 @@ import pytest
 
 from noise_refresh.archive import compact_archive, list_snapshots, load_snapshot, snapshot_from_document
 from noise_refresh.models import build_model, delay_times
-from noise_refresh.public import SCHEMA_VERSION, document_at, read_events, replay, write_archive
+from noise_refresh.public import (
+    SCHEMA_VERSION,
+    document_at,
+    document_moments,
+    grid_moments,
+    read_events,
+    replay,
+    write_archive,
+)
 
 from .synthetic import document
 
@@ -184,3 +192,32 @@ def test_a_written_replay_reads_back_as_an_archive(parquet, tmp_path) -> None:
     assert compact.stamps == tuple(stamps) and compact.qubit.shape == (3, 4, 4)
     assert np.array_equal(compact.qubit[0], compact.qubit[1])  # nothing was calibrated in between
     assert not np.array_equal(compact.qubit[1], compact.qubit[2])
+
+
+def test_grid_moments_are_the_named_utc_hours_inside_the_period() -> None:
+    after = datetime(2026, 3, 1, 12, tzinfo=UTC)
+    until = datetime(2026, 3, 3, 12, tzinfo=UTC)
+    grid = grid_moments(after, until, (0, 12))
+    # 12:00 on the first day is not after 12:00; 12:00 on the last day is not later than the end.
+    assert grid == [datetime(2026, 3, d, h, tzinfo=UTC) for d, h in ((2, 0), (2, 12), (3, 0), (3, 12))]
+    assert grid_moments(after, until, (6,)) == [datetime(2026, 3, d, 6, tzinfo=UTC) for d in (2, 3)]
+    assert grid_moments(until, after, (0, 12)) == []
+    with pytest.raises(ValueError, match="timezone-aware"):
+        grid_moments(datetime(2026, 3, 1), until, (0,))
+
+
+def test_a_replay_writes_each_evaluation_time_and_each_lag_before_it_once() -> None:
+    grid = [datetime(2026, 3, 2, h, tzinfo=UTC) for h in (0, 12)]
+    earliest = datetime(2026, 3, 1, 3, tzinfo=UTC)
+    moments = document_moments(grid, (1.0, 6.0, 12.0, 24.0), earliest)
+    # 00:00 needs 23:00, 18:00, 12:00 the day before and 00:00 the day before, which is too early;
+    # 12:00 needs 11:00, 06:00, 00:00 (already there) and 12:00 the day before (already there).
+    assert moments == [
+        datetime(2026, 3, 1, 12, tzinfo=UTC),
+        datetime(2026, 3, 1, 18, tzinfo=UTC),
+        datetime(2026, 3, 1, 23, tzinfo=UTC),
+        datetime(2026, 3, 2, 0, tzinfo=UTC),
+        datetime(2026, 3, 2, 6, tzinfo=UTC),
+        datetime(2026, 3, 2, 11, tzinfo=UTC),
+        datetime(2026, 3, 2, 12, tzinfo=UTC),
+    ]

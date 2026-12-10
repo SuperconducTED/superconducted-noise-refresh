@@ -322,3 +322,32 @@ def write_archive(events: Events, moments: Sequence[datetime], root: str | Path)
         path.write_text(json.dumps(document), encoding="utf-8")
         written.append(path)
     return written
+
+
+def grid_moments(after: datetime, until: datetime, hours: Sequence[int]) -> list[datetime]:
+    """Every UTC hour of ``hours`` on any day, later than ``after`` and not later than ``until``."""
+    if after.tzinfo is None or until.tzinfo is None:
+        raise ValueError("times must be timezone-aware")
+    day = after.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    moments = []
+    while day <= until:
+        for hour in sorted(hours):
+            moment = day + timedelta(hours=hour)
+            if after < moment <= until:
+                moments.append(moment)
+        day += timedelta(days=1)
+    return moments
+
+
+def document_moments(
+    grid: Sequence[datetime], lags_hours: Sequence[float], earliest: datetime
+) -> list[datetime]:
+    """The moments a replay has to write: each grid time and each lag before it.
+
+    In time order and without repeats. A moment before ``earliest`` is left out: no state
+    exists there, and the evaluation time that needs it is left out by the analysis.
+    """
+    wanted = set(grid)
+    for moment in grid:
+        wanted.update(moment - timedelta(hours=lag) for lag in lags_hours)
+    return sorted(moment for moment in wanted if moment >= earliest)

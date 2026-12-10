@@ -70,6 +70,8 @@ repository until now.
 | Leaving the flagged rows out removes some `cz` gate errors entirely. The engine's builder then refuses a whole-device build ("missing required field 'gate_error'"), while a model for a healthy chain still builds. | Run on two replayed documents; `results/stage3-prep/README.md` |
 | For the one burst examined, the table's `snapshot_update_time` is three days older than the events' own `calibrated_time`. This may separate backfilled failures from live ones. | `docs/implementations/2026-11-13-public-dataset-replay.md` (untested) |
 | The dataset's author is named Charles Norton by the owner's Hugging Face profile. No source states a middle initial. | `README.md` |
+| Checked by outcome, with flagged rows left out: over two weeks of `ibm_fez` the replay gives the archive's verdict on seven of eight hypotheses and four statistics to within 0.02, but its distances differ by up to a quarter and a statistic near its threshold changed sides. A replay is another view of the device, not the archive (added 2026-12-10). | `docs/implementations/2026-12-10-freeze-candidate-and-scoring-code.md`, Verification |
+| The table's `ibm_fez` history starts in May 2025, a year before the archive's. A device's period, and the cost of scoring it, cannot be planned from the dataset card's dates (added 2026-12-10). | `scripts/replay_device.py` prints the span |
 
 ## Readings as estimates, and scoring them against counts
 
@@ -137,8 +139,9 @@ Added 2026-11-14. No job has been run; these come from preparing one.
 - Continuous integration ran for the first time on 2026-12-09, on `main` at `7eb5604`, and passed
   on Python 3.11 and 3.12. It has not run on anything written since.
 - The bound and the sweep circuits were scored on the data they were developed on.
-- No treatment of the flagged failed calibrations has been tested, including the
-  `snapshot_update_time` lead.
+- Leaving the flagged failed calibrations out has been tested by outcome on `ibm_fez` over two
+  weeks only (2026-12-10). The `snapshot_update_time` lead has not been tested, and on other
+  devices no treatment can be checked.
 - One job has been run on hardware, on 2026-12-09: the collector's small first job, of which
   only status, charge, times and validity were read. Nothing has been scored. The sizing of the
   hardware test assumes six behaviours of the device and none is known to hold. Two

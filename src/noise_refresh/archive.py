@@ -7,6 +7,7 @@ one pinned ref to a directory, and everything here reads that directory.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -104,38 +105,53 @@ def _parameters(entries: list[dict[str, Any]]) -> dict[str, float]:
     return {e["name"]: e["value"] for e in entries if e.get("value") is not None}
 
 
-def compact_documents(documents: list[tuple[str, dict[str, Any]]]) -> Compact:
-    """Compact ``(stamp, properties)`` pairs, which must already be in time order."""
-    if not documents:
-        raise ValueError("no documents to compact")
-    n_qubits = len(documents[0][1]["qubits"])
-    gate_keys = tuple(
-        (g["gate"], tuple(g["qubits"]))
-        for g in documents[0][1]["gates"]
-        if "gate_error" in _parameters(g["parameters"]) and not g["gate"].startswith(_NON_UNITARY)
-    )
-    index = {key: j for j, key in enumerate(gate_keys)}
-    qubit = np.full((len(documents), n_qubits, len(QUBIT_FIELDS)), np.nan)
-    gate_error = np.full((len(documents), len(gate_keys)), np.nan)
-    gate_length = np.full((len(documents), len(gate_keys)), np.nan)
-    for i, (_stamp, properties) in enumerate(documents):
+def compact_documents(documents: Iterable[tuple[str, dict[str, Any]]]) -> Compact:
+    """Compact ``(stamp, properties)`` pairs, which must already be in time order.
+
+    ``documents`` may be a generator: each document is reduced to its numbers as it arrives
+    and then let go, so thousands of replayed states fit in memory. The gates are those of the
+    first document, as :class:`Compact` says.
+    """
+    stamps: list[str] = []
+    qubit_rows, error_rows, length_rows = [], [], []
+    gate_keys: tuple[tuple[str, tuple[int, ...]], ...] = ()
+    index: dict[tuple[str, tuple[int, ...]], int] = {}
+    n_qubits = 0
+    for stamp, properties in documents:
+        if not stamps:
+            n_qubits = len(properties["qubits"])
+            gate_keys = tuple(
+                (g["gate"], tuple(g["qubits"]))
+                for g in properties["gates"]
+                if "gate_error" in _parameters(g["parameters"]) and not g["gate"].startswith(_NON_UNITARY)
+            )
+            index = {key: j for j, key in enumerate(gate_keys)}
+        qubit = np.full((n_qubits, len(QUBIT_FIELDS)), np.nan)
+        gate_error = np.full(len(gate_keys), np.nan)
+        gate_length = np.full(len(gate_keys), np.nan)
         for q, entries in enumerate(properties["qubits"]):
             values = _parameters(entries)
             for k, name in enumerate(QUBIT_FIELDS):
-                qubit[i, q, k] = values.get(name, np.nan)
+                qubit[q, k] = values.get(name, np.nan)
         for gate in properties["gates"]:
             j = index.get((gate["gate"], tuple(gate["qubits"])))
             if j is None:
                 continue
             values = _parameters(gate["parameters"])
-            gate_error[i, j] = values.get("gate_error", np.nan)
-            gate_length[i, j] = values.get("gate_length", np.nan)
+            gate_error[j] = values.get("gate_error", np.nan)
+            gate_length[j] = values.get("gate_length", np.nan)
+        stamps.append(stamp)
+        qubit_rows.append(qubit)
+        error_rows.append(gate_error)
+        length_rows.append(gate_length)
+    if not stamps:
+        raise ValueError("no documents to compact")
     return Compact(
-        stamps=tuple(stamp for stamp, _ in documents),
-        qubit=qubit,
+        stamps=tuple(stamps),
+        qubit=np.stack(qubit_rows),
         gate_keys=gate_keys,
-        gate_error=gate_error,
-        gate_length=gate_length,
+        gate_error=np.stack(error_rows),
+        gate_length=np.stack(length_rows),
     )
 
 

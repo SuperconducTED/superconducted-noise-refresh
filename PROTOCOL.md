@@ -3,9 +3,12 @@
 **Working title.** What a stale calibration costs a simulator noise model, and which fields
 are worth refreshing.
 
-**State of this document.** Draft. The hypotheses and thresholds in section 4 are proposals.
-They become binding when a commit titled `protocol: freeze` lands, and that commit must come
-before any held-out data in section 3 is read.
+**State of this document.** Freeze candidate of 2026-12-10, not yet binding. Sections 2 to 6 and
+section 8 are the text proposed for the freeze; the author reviews them and may change any of
+them. They become binding when a commit titled `protocol: freeze` lands, and that commit must
+come before any held-out data in section 3 is read. The same commit pins the code that scores
+the hypotheses (`noise_refresh.confirm`, `scripts/confirm.py`), so that no choice about the
+analysis is left to be made after the data has been seen.
 
 ## 1. Questions
 
@@ -37,6 +40,33 @@ before any held-out data in section 3 is read.
 - **Sampling floor.** Mean distance between two independent 4,096-shot samples of the current
   model's distribution. Reported beside every distance as a scale.
 
+Added for the freeze (2026-12-10). Each is a function of `noise_refresh.confirm`, named in
+brackets.
+
+- **Evaluation times.** 00:00 and 12:00 UTC of every day of a device's period. The calibration
+  in force at an evaluation time is the newest one at or before it; two evaluation times with
+  no new file between them count once (`grid_indices`).
+- **Left out.** An evaluation time is left out, and counted, when a calibration of one of the
+  lags does not exist, when a model cannot be built, or when a qubit of the circuits' chains
+  has no usable T1 and T2 in the current calibration or in the calibration of any lag
+  (`eligible`). The last rule keeps out the evaluations in which the engine's skip rule
+  switches a qubit's whole error off.
+- **Lags.** 1, 6, 24, 168 and 720 hours. Attribution, one family refreshed at a time, is at
+  168 hours.
+- **A family changed.** Between the current calibration and the one 168 hours older, at least
+  one value of the family differs on the circuit's qubits; for gate error, on a gate whose
+  qubits all belong to the circuit's chain (`family_changed`).
+- **What a refresh removes.** One minus the median distance left after the refresh over the
+  median distance with everything old, both medians taken over the evaluation times counted.
+  A ratio of medians, as in the pilot's tables (`removed`).
+- **Chains.** On every device: the first path of ten qubits from qubit 0, of which five-qubit
+  circuits use the first five, and for the second GHZ circuit the first path of five qubits
+  from qubit 60 (`circuits.find_chain` on the edges of the newest calibration).
+- **Outcomes.** A hypothesis on a device is passed, failed or not evaluable. Not evaluable
+  means that the period holds fewer than the stated number of evaluation times, rounds, pairs
+  or readings of the kind the hypothesis is about. It is reported as such and never counted as
+  passed or failed.
+
 ## 3. Exploratory and held-out data
 
 Everything measured so far is exploratory: `ibm_fez`, `calibration-data` at
@@ -47,41 +77,106 @@ Held out, and not read by anyone on this study until the freeze:
 - `ibm_fez` snapshots after 2026-11-13T11:07:46Z.
 - Every other device in the public `qiskit-calibration-drift` dataset.
 
-## 4. Hypotheses (proposed, not frozen)
+Not used at all: the public dataset's `ibm_fez` rows from before the archive's first file
+(2026-05-13). They are neither exploratory nor part of any confirmatory period.
 
-| # | Hypothesis | Proposed pass rule on held-out data | Pilot value |
-| --- | --- | --- | --- |
-| H1 | T1/T2 and readout change in whole-family batches | In at least 90% of the rounds where the family changes, more than 75% of its components change | 100% and 97% of rounds exceed 95% of components |
-| H2 | Staleness loss is front-loaded | For every circuit, the median distance at 24 h is at least 60% of the median at 30 days | 70% to 86% |
-| H3 | Readout carries the loss on shallow circuits | On GHZ up to 5 qubits, refreshing readout alone removes at least 70% of the 7-day distance | 89% and 96% |
-| H4 | Gate error overtakes readout as two-qubit gates accumulate | On QFT, refreshing gate error alone removes more of the 7-day distance than refreshing readout alone | 48% against 29% |
-| H5 | T1/T2 is nearly redundant once gate error is reported | On every circuit of calibrated gates, refreshing T1/T2 alone removes at most 25% of the 7-day distance | at most 14% |
-| H6 | Forecasting adds nothing over change detection | To be specified in stage 4 before it is run | not measured in outcome space |
+**What has been seen of the held-out period before the freeze.** No held-out calibration value
+has been read. These are the contacts there were, recorded so that a reader can judge them:
 
-A hypothesis that fails is reported as failing. No threshold is moved after the freeze.
+- 2026-12-09, literature search. It read the public dataset's card, which says in words that
+  the families of the other devices are calibrated on separate schedules and that gates cycle
+  device-wide; this bears on H1. It read the summary of a preprint of 2026-11-24 that measures
+  readout on `ibm_fez`, `ibm_kingston` and `ibm_marrakesh` against published values
+  (Zenodo 10.5281/zenodo.24514868), and the README of a course-project repository on queue
+  delays of 1 to 48 hours. None of these was opened further.
+- 2026-12-09 and 2026-12-10, the author's own account. Four requests for the account's usage
+  and the device's status. Two trial jobs on `ibm_fez`, of which status, charge, times and a
+  yes or no on validity were read; their counts and saved properties are unopened. One request
+  for the device's properties at 2026-11-01, inside the exploratory period, of which dates were
+  read.
+- The date and message of the newest commit of the archive's branch, read once on 2026-12-09
+  to see that the collector still runs.
+
+The confirmatory periods, fixed here:
+
+- `ibm_fez`: after 2026-11-13T11:07:46Z, up to the last file of the archive ref that the
+  freeze commit names.
+- Every other device of the public dataset whose two-qubit gate is `cz`: from 31 days after
+  the device's first event, so that a calibration 720 hours old exists, to its last event, in
+  the dataset revision that the freeze commit names by its hash.
+
+## 4. Hypotheses
+
+Frozen with the commit. H1 to H5 are the pilot's, with the same thresholds; their evaluation
+sets and the not-evaluable rule are stated here for the first time. H7 to H9 were added on
+2026-12-10, after the exploratory data, and their thresholds were set with the exploratory
+result files open; the last column says where each exploratory value comes from. There is no
+H6: forecasting against change detection is not part of this freeze, and cannot later be
+called confirmatory on these periods.
+
+**Primary and secondary.** H1, H3, H5, H7, H8 and H9 are primary. H2 and H4 are secondary,
+decided by the author on 2026-12-10, before the freeze and with their thresholds unchanged. The
+reason is in the exploratory data: scored over two stretches of two to three weeks of the
+exploratory archive, H2 failed in both, each time on a different circuit, and H4 failed in one
+and passed the other by five points, while over the pilot's six months both passed
+(`docs/implementations/2026-12-10-freeze-candidate-and-scoring-code.md`). The primary
+hypotheses passed in every stretch looked at. What the standing means: the study's conclusions
+are drawn from the primary hypotheses. A secondary hypothesis is scored by the same rules, on
+the same evaluation times, and reported in the same table whatever its outcome; it is never
+left out of a report, and its outcome is not used to support or to weaken a primary one.
+
+| # | Hypothesis | Counted | Passes when | Not evaluable when | Exploratory value |
+| --- | --- | --- | --- | --- | --- |
+| H1 | T1/T2 and readout change in whole-family batches | Rounds: two consecutive hourly states of the period. For each of the two families, the rounds in which it changes | For every evaluable family, more than 75% of its components change in at least 90% of those rounds | A family has fewer than 20 such rounds; H1 is not evaluable if neither family is | 100% and 97% of rounds exceed 95% of components (pilot) |
+| H2 (secondary) | Staleness loss is front-loaded | All evaluation times; the four pilot circuits | For every circuit, the median distance at 24 h is at least 60% of the median at 720 h | Fewer than 20 evaluation times | 70% to 86% (pilot) |
+| H3 | Readout carries the loss on shallow circuits | The two 5-qubit GHZ circuits; evaluation times at which readout changed | On both circuits a readout refresh removes at least 70% of the 168-hour distance | Fewer than 20 such times on either circuit | 89% and 96% (pilot) |
+| H4 (secondary) | Gate error overtakes readout as two-qubit gates accumulate | The QFT circuit; evaluation times at which gate error and readout both changed | The median distance left by a gate-error refresh is below that left by a readout refresh | Fewer than 20 such times | 48% removed against 29% (pilot) |
+| H5 | T1/T2 is nearly redundant where gate error is reported and nothing waits | The four pilot circuits, none of which has a delay; evaluation times at which T1/T2 changed | On every circuit a T1/T2 refresh removes at most 25% of the 168-hour distance | Fewer than 20 such times on any circuit | at most 14% (pilot) |
+| H7 | On delays T1/T2 carries the loss | Idle circuits on five qubits that wait 20, 50 and 100 microseconds; evaluation times at which T1/T2 changed | On every one a T1/T2 refresh removes at least 50% of the 168-hour distance | Fewer than 20 such times on any circuit | 87% and 95% at 20 and 100 microseconds (`results/stage5`) |
+| H8 | The simulation-free bound holds and names the family to refresh | The 23 sweep circuits at every evaluation time; a pair is one circuit at one time | No measured distance exceeds its bound by more than 1e-9, and the family with the largest one-old bound is the best single refresh in at least 75% of pairs | Fewer than 100 pairs | 0 of 3,864 exceeded; 89.7% of 552 pairs (`results/stage5`) |
+| H9 | Most changes between readout readings are within their own estimation noise | Every hourly state of the period; each readout reading of the ten-qubit chain against the same reading at least 168 hours older, where both are below 0.5 and differ | At least 40% of those differences are below two standard errors of two binomial estimates | Fewer than 200 such differences | 55% (`results/hardware-sizing`) |
+
+Notes that are part of the rules:
+
+- H8's first clause is a statement about the model `build_model` builds and is proved in
+  `docs/implementations/2026-11-13-stage5-sweep-and-shift-bound.md`. A measured distance above
+  its bound would be a fault in the code or the proof, and is reported as a failure of H8.
+- H9's standard error assumes 4,096 shots a reading, or more where the device's readings in
+  the period lie on a finer grid (`confirm.reading_shots`). It never assumes fewer, so it can
+  only understate how many differences are within the noise.
+- H3, H4, H5 and H7 count only evaluation times at which the family they are about changed. A
+  hypothesis on what a refresh removes says nothing about weeks in which there was nothing to
+  refresh. In the exploratory period 97% of the chain's readings changed over 168 hours, so
+  the pilot's values were formed over almost all times.
+
+**Across devices.** Each hypothesis is reported per device. It is said to hold across devices
+when it passed on every device where it was evaluable, was evaluable on at least two, and one
+of those is not `ibm_fez`. It is said not to hold when it failed on any device. Otherwise it is
+undecided (`confirm.across_devices`).
+
+A hypothesis that fails is reported as failing. No threshold, circuit, period or rule is
+changed after the freeze.
 
 ## 5. Stages
 
-1. **Freeze.** Settle section 4, the circuit list and the evaluation grid; commit.
-2. **`ibm_fez`, held out.** Rerun the three scripts on the held-out period, every distinct
-   state as an evaluation time.
-3. **Other devices.** The same on each Heron device of the public dataset.
-4. **Circuit sweep and the method.** Depth, width and idle time varied until the family that
-   carries the loss changes; a per-circuit sensitivity score that predicts which family to
-   refresh, tested against the measured attribution; the refresh rule of question 4 and its
-   comparison with a level forecast (H6).
+1. **Freeze.** This document and the code that scores it; commit.
+2. **`ibm_fez`, held out.** Export the archive at the ref the freeze commit names and run
+   `scripts/confirm.py` on the period of section 3.
+3. **Other devices.** Replay each device of section 3 from the public dataset and run
+   `scripts/confirm.py` on its period. Events the table flags as failed calibrations are left
+   out of the replay. A document is replayed at every evaluation time and at each lag before
+   it; H1 and H9 read the device's state at every full UTC hour.
+4. **The method beyond the bound.** The refresh rule and its comparison with a level forecast
+   stay exploratory in this study.
 5. **Hardware.** Question 5. See section 6.
 
-## 6. Hardware arm: undecided
+## 6. Hardware arm
 
-Readout staleness can be tested on the device with two circuits (all qubits prepared in 0,
-all in 1) run repeatedly over days and scored against readout values of different ages. Two
-routes exist and one must be chosen before the freeze:
-
-- **Own jobs.** Small, but they draw on the same monthly QPU allowance as the team's hardware
-  test if they run from the same account.
-- **The team's hardware-test data.** Its zero-delay circuits are a readout-only control. That
-  experiment is co-owned, so using its data here needs its owners' agreement in writing.
+Decided on 2026-12-09: the author's own jobs, from an account of the author's own. The test
+has its own pre-registration, `docs/hardware-preregistration.md`, which binds with a commit
+titled `hardware: pre-register`. This freeze does not wait for that registration and does not
+depend on it. Counts and saved properties of hardware runs stay unopened until the series has
+ended and this freeze exists.
 
 ## 7. Known gaps
 
@@ -148,20 +243,38 @@ Updated 2026-11-13 after exploratory work on stages 3 to 5. Section 4 was not ch
   spot-checked only. It names no paper that does this study, four that overlap in part, and
   one repository that was not read.
 
-### Decisions these gaps leave open
+### How the freeze candidate settles the decisions these gaps left open
 
-All of them are the author's, and all come before the freeze.
+Each line is a proposal of 2026-12-10 for the author to accept or change before the freeze.
 
-1. Readout in the confirmatory model: the two assignment probabilities, or the single mean
-   error that `from_backend` uses.
-2. Unusable qubits: the engine's skip rule, or Aer's truncation.
-3. Whether `build_model` stays the study's model or `from_backend` on the replayed backend
-   replaces it; 1 and 2 follow from this if it does.
-4. The scope of H5 and whether delays get a hypothesis of their own.
-5. A hypothesis and pass rule for the simulation-free bound, and the circuit list it is
-   tested on.
-6. How flagged failed calibrations are treated when the public dataset is replayed.
-7. The nine open items of the hardware pre-registration draft (its section 9), among them the
-   route of section 6 and whether jobs may start before the freeze.
-8. Whether the change in the readout rounds on 2026-10-27 alters any hypothesis or threshold
-   of section 4 before the freeze.
+1. **Readout in the confirmatory model:** the two assignment probabilities, as `build_model`
+   installs them. Every exploratory value in section 4 was computed this way, and the hardware
+   test scores these two numbers. The single-error convention is not part of the confirmatory
+   analysis; `results/readout-convention` stands as exploratory.
+2. **Unusable qubits:** the engine's skip rule stays in the model, and an evaluation time at
+   which it applies to a qubit of the circuits is left out and counted (section 2). The
+   alternative, Aer's truncation, would have changed the model after it was validated against
+   `from_backend` and after every exploratory value was computed with it.
+3. **The model:** `build_model`. Its gate and delay channels equal `from_backend`'s to 2e-15
+   (`results/stage4`).
+4. **H5 and delays:** H5 is about circuits without delays, as its wording now says, and H7 is
+   the hypothesis about delays.
+5. **The bound:** H8, on the 23 sweep circuits.
+6. **Flagged failed calibrations:** left out of the replay. On the 24 `ibm_fez` documents
+   checked, the replayed model's GHZ output then equals the archived model's on all of them
+   (`results/stage3-prep`). A gate left without any gate error makes its evaluation time one
+   at which no model can be built; it is left out and counted.
+7. **The hardware pre-registration's open items:** settled in that document, not here
+   (section 6).
+8. **The change in the readout rounds on 2026-10-27:** no threshold is altered. The
+   not-evaluable outcome is what answers it: if a device's readout is not renewed in a period,
+   H1 for readout, H3 and H4 are not evaluable there, and they are not failed.
+
+## 8. After the freeze
+
+- A fault in the frozen code that is found after the freeze is corrected in a commit that says
+  so in its title. If any held-out data had been read by then, the output of the frozen code
+  and of the corrected code are both reported.
+- Nothing else changes: not a threshold, not a circuit, not a period, not the evaluation
+  times, not the minimum counts.
+- An analysis that this document does not name may be run and reported, marked exploratory.
