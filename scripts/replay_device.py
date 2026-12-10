@@ -2,6 +2,11 @@ r"""Replay one device of the public calibration dataset into the files scripts/c
 
 python scripts/replay_device.py --parquet FILE --backend ibm_marrakesh --until 2026-12-01T00:00:00+00:00 \
     --root DIR
+python scripts/replay_device.py --parquet FILE --list
+
+--list prints every device the file holds and whether it reports a cz gate error, which is the
+protocol's rule for the devices of stage 3, and does nothing else. It reads the names of every
+device's rows, so it is for after the freeze.
 
 The dataset is a table of events (noise_refresh.public). This script turns one device's events
 into three things under --root, which must lie outside the repository:
@@ -32,6 +37,7 @@ from noise_refresh.public import (
     IBM_FEZ_OMITTED,
     document_moments,
     grid_moments,
+    list_backends,
     read_events,
     replay,
     write_archive,
@@ -42,12 +48,20 @@ WARM_UP = timedelta(days=31)
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("--parquet", type=Path, required=True)
-parser.add_argument("--backend", required=True)
-parser.add_argument("--until", required=True, help="latest calibration time to read, with an offset")
+parser.add_argument("--list", action="store_true", help="print the file's devices and stop")
+parser.add_argument("--backend", default=None)
+parser.add_argument("--until", default=None, help="latest calibration time to read, with an offset")
 parser.add_argument("--after", default=None, help="start of the period, with an offset; default: see above")
-parser.add_argument("--root", type=Path, required=True, help="folder outside the repository")
+parser.add_argument("--root", type=Path, default=None, help="folder outside the repository")
 args = parser.parse_args()
 started = time.perf_counter()
+
+if args.list:
+    for name, has_cz in list_backends(args.parquet).items():
+        print(f"{name:24s} {'cz' if has_cz else 'no cz gate error'}")
+    sys.exit(0)
+if args.backend is None or args.until is None or args.root is None:
+    sys.exit("a replay needs --backend, --until and --root")
 
 root = args.root.resolve()
 if root == REPOSITORY or REPOSITORY in root.parents:

@@ -12,6 +12,7 @@ from noise_refresh.public import (
     document_at,
     document_moments,
     grid_moments,
+    list_backends,
     read_events,
     replay,
     write_archive,
@@ -221,3 +222,15 @@ def test_a_replay_writes_each_evaluation_time_and_each_lag_before_it_once() -> N
         datetime(2026, 3, 2, 11, tzinfo=UTC),
         datetime(2026, 3, 2, 12, tzinfo=UTC),
     ]
+
+
+def test_the_devices_of_a_file_are_listed_with_their_two_qubit_gate(parquet, tmp_path) -> None:
+    listed = list_backends(parquet)
+    assert list(listed) == ["alpha", "beta"]
+    # The synthetic device's two-qubit gate decides the answer; a device without cz is listed as such.
+    has_cz = any(g["gate"] == "cz" for g in document(seed=1)["properties"]["gates"])
+    assert listed == {"alpha": has_cz, "beta": has_cz}
+    other = tmp_path / "other.parquet"
+    rows = [r for r in _rows(document(seed=1), "gamma", T0) if not r["property"].startswith("cz_")]
+    _write(other, rows + _rows(document(seed=2), "delta", T0))
+    assert list_backends(other) == {"delta": has_cz, "gamma": False}

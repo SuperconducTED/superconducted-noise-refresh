@@ -3,12 +3,11 @@
 **Working title.** What a stale calibration costs a simulator noise model, and which fields
 are worth refreshing.
 
-**State of this document.** Freeze candidate of 2026-12-10, not yet binding. Sections 2 to 6 and
-section 8 are the text proposed for the freeze; the author reviews them and may change any of
-them. They become binding when a commit titled `protocol: freeze` lands, and that commit must
-come before any held-out data in section 3 is read. The same commit pins the code that scores
-the hypotheses (`noise_refresh.confirm`, `scripts/confirm.py`), so that no choice about the
-analysis is left to be made after the data has been seen.
+**State of this document.** Frozen. Sections 2 to 6 and section 8 are binding from the commit
+titled `protocol: freeze` that introduces this sentence, and section 8 says what may still
+change. The code that scores the hypotheses is the code at that commit: `noise_refresh.confirm`,
+`scripts/confirm.py`, `scripts/replay_device.py` and what they call. No held-out data of
+section 3 was read before it.
 
 ## 1. Questions
 
@@ -94,16 +93,28 @@ has been read. These are the contacts there were, recorded so that a reader can 
   yes or no on validity were read; their counts and saved properties are unopened. One request
   for the device's properties at 2026-11-01, inside the exploratory period, of which dates were
   read.
-- The date and message of the newest commit of the archive's branch, read once on 2026-12-09
-  to see that the collector still runs.
+- The identifier, date and title of the newest commit of the archive's branch, read on
+  2026-12-09 to see that the collector still runs and on 2026-12-10 to name the ref above. The
+  second title says that one new document was added that morning.
+- 2026-12-10, the public dataset. Its listing was read for the newest revision's identifier,
+  date, file size and hash. The file at the revision named above was downloaded, and of it only
+  the `ibm_fez` rows calibrated up to the exploratory cut-off were read, to check the replay
+  against the archive.
 
 The confirmatory periods, fixed here:
 
-- `ibm_fez`: after 2026-11-13T11:07:46Z, up to the last file of the archive ref that the
-  freeze commit names.
-- Every other device of the public dataset whose two-qubit gate is `cz`: from 31 days after
-  the device's first event, so that a calibration 720 hours old exists, to its last event, in
-  the dataset revision that the freeze commit names by its hash.
+- `ibm_fez`: after 2026-11-13T11:07:46Z, up to the last file of the engine's
+  `calibration-data` branch at `5b227ec7754bcb2fe1e5d57ed051f4305ff67e76`, a commit of
+  2026-12-10T09:57:11Z.
+- Every other device of the public dataset that reports a `cz` gate error
+  (`public.list_backends`): from 31 days after the device's first event, so that a calibration
+  720 hours old exists, to its last event. The dataset is Hugging Face
+  `phanerozoic/qiskit-calibration-drift` at revision
+  `0c298c2ba07f9b230a81a0e5fa8d993dcd2cf37d`, file `data/train-00000-of-00001.parquet`,
+  98,141,114 bytes, SHA-256
+  `dbb53131a6c2c96732e5be070c6ad1621b7d90cb052298975d78d6bbd86fcc73`. Its `ibm_fez` rows end
+  on 2026-10-23, and every device is read up to 2026-10-24T00:00:00Z. This is the revision the
+  replay was checked against the archive with; later revisions exist and are not used.
 
 ## 4. Hypotheses
 
@@ -160,7 +171,7 @@ changed after the freeze.
 ## 5. Stages
 
 1. **Freeze.** This document and the code that scores it; commit.
-2. **`ibm_fez`, held out.** Export the archive at the ref the freeze commit names and run
+2. **`ibm_fez`, held out.** Export the archive at the ref named in section 3 and run
    `scripts/confirm.py` on the period of section 3.
 3. **Other devices.** Replay each device of section 3 from the public dataset and run
    `scripts/confirm.py` on its period. Events the table flags as failed calibrations are left
@@ -243,9 +254,9 @@ Updated 2026-11-13 after exploratory work on stages 3 to 5. Section 4 was not ch
   spot-checked only. It names no paper that does this study, four that overlap in part, and
   one repository that was not read.
 
-### How the freeze candidate settles the decisions these gaps left open
+### How the freeze settles the decisions these gaps left open
 
-Each line is a proposal of 2026-12-10 for the author to accept or change before the freeze.
+Each line was drafted on 2026-12-10 and is the author's decision by the freeze commit.
 
 1. **Readout in the confirmatory model:** the two assignment probabilities, as `build_model`
    installs them. Every exploratory value in section 4 was computed this way, and the hardware

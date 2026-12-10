@@ -351,3 +351,24 @@ def document_moments(
     for moment in grid:
         wanted.update(moment - timedelta(hours=lag) for lag in lags_hours)
     return sorted(moment for moment in wanted if moment >= earliest)
+
+
+def list_backends(parquet: str | Path) -> dict[str, bool]:
+    """Every backend the file holds, and whether it reports a ``cz`` gate error.
+
+    Reads two columns, the backend's name and the property's name, of every row, and no value
+    and no time. It therefore touches every device in the file, and belongs after the freeze.
+    The protocol's devices are those for which the value is true.
+    """
+    try:
+        import pyarrow.dataset as ds
+    except ImportError as error:  # pragma: no cover - exercised only without the extra
+        raise ImportError("reading the public dataset needs pyarrow: pip install -e '.[public]'") from error
+
+    table = ds.dataset(str(parquet), format="parquet").to_table(columns=["backend", "property"])
+    pairs = table.group_by(["backend", "property"]).aggregate([]).to_pylist()
+    backends: dict[str, bool] = {}
+    for pair in pairs:
+        name = str(pair["backend"])
+        backends[name] = backends.get(name, False) or pair["property"] == "cz_gate_error"
+    return dict(sorted(backends.items()))
