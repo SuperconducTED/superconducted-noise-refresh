@@ -10,6 +10,7 @@ from noise_refresh.changes import (
     summarize_family,
 )
 from noise_refresh.circuits import coupling_edges, find_chain, idle, place, qft
+from noise_refresh.confirm import family_changed
 
 from .synthetic import document, snapshot
 
@@ -36,6 +37,30 @@ def test_compact_shapes_and_roundtrip(tmp_path) -> None:
     assert again.stamps == compact.stamps and again.gate_keys == compact.gate_keys
     assert np.array_equal(again.qubit, compact.qubit)
     assert np.array_equal(again.gate_error, compact.gate_error)
+
+
+def test_gates_that_appear_after_the_first_document() -> None:
+    """A replay starts before the device has published any gate: the gates still count.
+
+    The frozen version took the gate set from the first document, so a first document without
+    gates left every gate error out of the arrays (PROTOCOL.md section 8).
+    """
+    docs = [document(n=4, seed=0)["properties"] for _ in range(5)]
+    docs[0]["gates"] = []
+    docs[1]["gates"] = [g for g in docs[1]["gates"] if g["gate"] == "cz"][:1]
+    docs[4]["gates"][0]["parameters"][0]["value"] *= 1.5
+    stamps = [f"2026010{d}T000000000000Z" for d in range(1, 6)]
+    compact = compact_documents(list(zip(stamps, docs, strict=True)))
+    complete = compact_documents(list(zip(stamps[2:], docs[2:], strict=True)))
+    assert set(compact.gate_keys) == set(complete.gate_keys)
+    assert np.isnan(compact.gate_error[0]).all()
+    assert np.isfinite(compact.gate_error[1, 0]) and np.isnan(compact.gate_error[1, 1:]).all()
+    order = [compact.gate_keys.index(key) for key in complete.gate_keys]
+    assert np.array_equal(compact.gate_error[2:, order], complete.gate_error, equal_nan=True)
+    chain = [0, 1, 2, 3]
+    assert family_changed(compact, 4, 3, chain, "gate_error")
+    assert not family_changed(compact, 3, 2, chain, "gate_error")
+    assert family_changed(compact, 2, 1, chain, "gate_error")  # gates that appear count as a change
 
 
 def test_family_change_structure() -> None:

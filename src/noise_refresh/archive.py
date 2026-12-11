@@ -58,9 +58,10 @@ class Compact:
 
     ``qubit[file, qubit, field]`` follows :data:`QUBIT_FIELDS`. ``gate_error[file, gate]``
     and ``gate_length[file, gate]`` follow ``gate_keys``, which lists ``(name, qubits)`` for
-    every unitary gate of the first file that reports a ``gate_error``. The ``measure`` entry
-    also reports one, but it is the qubit's readout error and belongs to the readout family.
-    A value missing from a file is NaN.
+    every unitary gate that reports a ``gate_error`` in any file, in the order the gates first
+    appear. The ``measure`` entry also reports one, but it is the qubit's readout error and
+    belongs to the readout family. A value missing from a file is NaN, including every file
+    before the gate first appears.
     """
 
     stamps: tuple[str, ...]
@@ -109,23 +110,32 @@ def compact_documents(documents: Iterable[tuple[str, dict[str, Any]]]) -> Compac
     """Compact ``(stamp, properties)`` pairs, which must already be in time order.
 
     ``documents`` may be a generator: each document is reduced to its numbers as it arrives
-    and then let go, so thousands of replayed states fit in memory. The gates are those of the
-    first document, as :class:`Compact` says.
+    and then let go, so thousands of replayed states fit in memory. The gates are every gate
+    that reports a ``gate_error`` in any document, as :class:`Compact` says.
+
+    Corrected on 2026-12-11 under section 8 of ``PROTOCOL.md``: the frozen version took the
+    gates of the first document only, and a replay that starts before the device has published
+    any gate lost every gate error (``docs/implementations/2026-12-11-compact-gate-set-correction.md``).
     """
     stamps: list[str] = []
-    qubit_rows, error_rows, length_rows = [], [], []
-    gate_keys: tuple[tuple[str, tuple[int, ...]], ...] = ()
+    qubit_rows: list[FloatArray] = []
+    error_rows: list[FloatArray] = []
+    length_rows: list[FloatArray] = []
+    gate_keys: list[tuple[str, tuple[int, ...]]] = []
     index: dict[tuple[str, tuple[int, ...]], int] = {}
     n_qubits = 0
     for stamp, properties in documents:
         if not stamps:
             n_qubits = len(properties["qubits"])
-            gate_keys = tuple(
-                (g["gate"], tuple(g["qubits"]))
-                for g in properties["gates"]
-                if "gate_error" in _parameters(g["parameters"]) and not g["gate"].startswith(_NON_UNITARY)
-            )
-            index = {key: j for j, key in enumerate(gate_keys)}
+        for gate in properties["gates"]:
+            key = (gate["gate"], tuple(gate["qubits"]))
+            if (
+                key not in index
+                and "gate_error" in _parameters(gate["parameters"])
+                and not gate["gate"].startswith(_NON_UNITARY)
+            ):
+                index[key] = len(gate_keys)
+                gate_keys.append(key)
         qubit = np.full((n_qubits, len(QUBIT_FIELDS)), np.nan)
         gate_error = np.full(len(gate_keys), np.nan)
         gate_length = np.full(len(gate_keys), np.nan)
@@ -149,10 +159,18 @@ def compact_documents(documents: Iterable[tuple[str, dict[str, Any]]]) -> Compac
     return Compact(
         stamps=tuple(stamps),
         qubit=np.stack(qubit_rows),
-        gate_keys=gate_keys,
-        gate_error=np.stack(error_rows),
-        gate_length=np.stack(length_rows),
+        gate_keys=tuple(gate_keys),
+        gate_error=_padded(error_rows, len(gate_keys)),
+        gate_length=_padded(length_rows, len(gate_keys)),
     )
+
+
+def _padded(rows: list[FloatArray], width: int) -> FloatArray:
+    """Rows of growing length as one ``[row, width]`` array, NaN where a row is short."""
+    out = np.full((len(rows), width), np.nan)
+    for i, row in enumerate(rows):
+        out[i, : len(row)] = row
+    return out
 
 
 def compact_archive(root: str | Path, backend: str) -> Compact:
