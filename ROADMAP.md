@@ -153,6 +153,13 @@ On 2026-12-11: blocked on the registration commit only. The design is decided (8
 two readout circuits and a 5-qubit GHZ circuit, two runs a day for 21 days), the analysis and
 the collector are written, and two trial jobs have fixed the cost at 9 seconds a run.
 
+Later on 2026-12-11: the last code the registration needed is written and tested on invented
+runs (`noise_refresh.series`, `scripts/hardware_outcome.py`, `scripts/hardware_documents.py`):
+reading a series back, storing the documents the old readings come from, the outcome, and the
+GHZ distances against the frozen model. The draft's section 9 now lists five decisions and
+sixteen open items, each with a proposal. Still to do: the author's settling of those items,
+the registration commit, the scheduler entries, and the series itself.
+
 ### Stage 7. Course deliverable (end of the Fall 2026 semester)
 
 The CMPE 490 report is written from whatever stages 1 to 3 have produced by then. It does not

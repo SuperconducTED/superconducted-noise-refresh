@@ -147,7 +147,9 @@ archive lies on a grid of 1/4096, and round by round the new readings fit counts
 that changed over 7 days moved by less than two standard errors. The model-to-model distances
 above therefore include the estimation noise of the readings. The draft proposes two circuits
 run repeatedly on the device and a score for how much of the change between readings the device
-confirms; its scoring code and a script that submits the runs exist, and no job has been run.
+confirms. The code for all of it exists: the scoring, the script that submits the runs, the one
+that stores the calibration documents the old readings come from, and the one that scores a
+finished series. Two trial jobs have run; no job of the series has, and no count has been opened.
 The same look at the archive shows
 that readout was renewed 4.3 times a day before 2026-10-27 and 1.1 times a day from then on.
 On synthetic readings ([`results/hardware-sparse-rounds/`](results/hardware-sparse-rounds/)) the
@@ -210,6 +212,7 @@ hour each. `results/pilot` was produced by the scripts as they stood at commit `
 | `src/noise_refresh/confirm.py` | The frozen rules: which evaluation times count, and each hypothesis as passed, failed or not evaluable |
 | `src/noise_refresh/hardware.py` | Scores readout readings of different ages against counts measured on the device |
 | `src/noise_refresh/ledger.py` | Keeps what a series of hardware runs has been charged, across starts of the script that submits them |
+| `src/noise_refresh/series.py` | Reads a hardware series back from disk: which runs count, which calibration documents are pooled, the registered outcome and what is reported with it |
 | `scripts/` | One command per measurement; each writes JSON with its provenance |
 | `results/stage2/` | Confirmatory: held-out `ibm_fez` scored by the frozen code |
 | `results/pilot/` | The pilot's output |

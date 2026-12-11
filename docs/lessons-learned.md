@@ -112,6 +112,10 @@ Added 2026-11-14. No job has been run; these come from preparing one.
 | A workflow in a public repository has a public log and artifacts. Counts and calibration values would have to be encrypted before upload. | `docs/implementations/2026-11-14-hardware-collection-script.md` |
 | A script that keeps its budget in memory forgets it when it is started again, and a script that dies after submitting leaves a job nobody is counting. The charge is written to a file at submission, at its expected size, and corrected when the job ends; a run whose end was never seen stops the next start (added 2026-12-09). | `noise_refresh.ledger`; `tests/test_ledger.py` |
 | When a dry run's output is filtered for a few words, a failure is filtered out with it. One dry run died unseen that way; keep the whole output of anything that submits (added 2026-12-09). | `docs/implementations/2026-12-09-collector-single-run-and-ledger.md`, Verification |
+| The old reading of a run is calibrated at least a lag before it, so it comes from a document older than the series. The collector saves the properties at submission only; without a script that asks the service for past dates, the first week of a series has no old reading (added 2026-12-11). | `scripts/hardware_documents.py` |
+| The service's document for a past date is the archive's document of that date: for 2026-11-01 12:00 UTC all 20 readout readings of the chain agree in value and date, and the model built from it gives the same GHZ output. How far back it answers is known only by example, 39 days at most, so documents are asked for after every run (added 2026-12-11). | `docs/hardware-preregistration.md`, section 9 |
+| All-zeros and all-ones read the same in both directions, so a GHZ test passes with the bit order reversed. Test the order with an outcome in which only the first qubit reads 1 (added 2026-12-11). | `tests/test_series.py` |
+| A script that always scores makes the seal depend on nobody running it. The outcome script lists a series from its job records by default and opens counts only with `--unseal`; a test fills the sealed files with text that is not JSON and runs the listing (added 2026-12-11). | `scripts/hardware_outcome.py` |
 
 ## Reproducibility and tooling
 
@@ -127,6 +131,7 @@ Added 2026-11-14. No job has been run; these come from preparing one.
 | A long run started from a working session ends with the session. The first scoring of another device died that way after its replay, before any output. Start such a run as a detached process, from a script that skips what is done (added 2026-12-11). | `docs/implementations/2026-12-11-stage2-held-out-ibm-fez.md`; `results/stage3/chain.log` |
 | `scripts/confirm.py` writes its output when it ends and nothing before. A run of hours shows no progress and loses everything if it stops. The script is frozen, so this stays; plan for it (added 2026-12-11). | `docs/status/2026-12-11-status.md` |
 | A status check found the README still saying "the protocol is not frozen" a day after the freeze and the first confirmatory run. Update the README's status line in the same change that changes the status (added 2026-12-11). | `docs/status/2026-12-11-status.md`, record gaps |
+| While a frozen run is still scoring, each device starts in a new process that loads the code on disk. New work during that time goes into new files only, and the existing ones are checked against the frozen commit when the run ends (added 2026-12-11). | `docs/implementations/2026-12-11-hardware-series-outcome-and-documents.md` |
 
 ## Literature and citations
 
