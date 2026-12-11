@@ -227,6 +227,10 @@ All of the following is coded in `noise_refresh.series` and printed by
   that high.
 - The series ends on the planned day, whatever has been collected. It is neither extended nor
   cut short, and no count is looked at before it ends.
+- Proposed on 2026-12-11: a scheduled start that submits no job is not made up at another time.
+  The scheduler is set not to run a missed start late. The number of such starts is reported.
+  Over 21 days that include the New Year this is the likeliest way to lose runs: the series is
+  started by the author's own computer, which has to be awake at both hours of every day.
 - If fewer than 14 days have a share, the result is inconclusive by rule.
 
 ## 8. Sizing
@@ -364,6 +368,8 @@ settle; each row carries a proposal, and the document cannot be registered while
 | 14 | When the counts are opened | Once, after the last scheduled run, by `scripts/hardware_outcome.py --unseal` |
 | 15 | A second pair of circuits measuring all 156 qubits, reported without a verdict | Not included; it doubles the cost |
 | 16 | A job that is still queued when the next run is due | Cancelled 11 hours after submission and not replaced (section 7) |
+| 17 | A scheduled start that submits no job: the computer was off or asleep, the service did not answer, or the ledger refused | Not made up at another time; the number of such starts is reported (section 7) |
+| 18 | A fault found in the code of the series after the counts are opened | Fixed in a commit that says so in its title, with the outcome before and after both reported; no rule of this document changes. This is the rule of section 8 of `PROTOCOL.md` |
 
 Item 4. Two sources were possible: the study's archive, which depends on a collector the author
 does not run, and the author's own account. The account was tried in two steps, both on a date
