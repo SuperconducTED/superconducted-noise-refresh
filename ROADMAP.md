@@ -11,6 +11,13 @@ is confirmed. Dates below are proposed targets, not commitments.
 decision was brought forward; each stage below says what exists. None of it is a result, the
 protocol is not frozen, and `PROTOCOL.md` section 7 lists six decisions it leaves open.
 
+**State on 2026-12-11.** The protocol is frozen (`protocol: freeze`, 2026-12-10, pushed before
+any held-out data was parsed). Stage 1 and stage 4 are done. Stage 2 is scored: on held-out
+`ibm_fez` all six primary hypotheses passed, H2 passed and H4 failed (`results/stage2`). Stage 3
+is running. The hardware test is designed and not registered. The target dates below were
+written on 2026-11-13 and several have passed; each stage's last paragraph says where it
+stands.
+
 ## What the article has to show
 
 A measurement on one device is a short paper. Each of these is needed for more:
@@ -41,6 +48,10 @@ Exists: a draft table from a full-text search, `docs/related-work-draft.md`, spo
 five claims. Still to do: the author's own reading of the closest papers, the one repository
 the search did not open, and the freeze itself.
 
+On 2026-12-11: done. The freeze commit exists, with H7 to H9 added, H6 dropped and H2 and H4
+marked secondary before it. The related-work table is still a draft that the author has not
+read against the papers.
+
 ### Stage 2. Confirm on held-out `ibm_fez` data (target: December 2026)
 
 - Export a later ref of the calibration archive; evaluate only at times after
@@ -49,6 +60,9 @@ the search did not open, and the freeze itself.
 
 Done when: a results folder holds the three scripts' output at a pinned ref, and the README
 states pass or fail per hypothesis.
+
+On 2026-12-11: scored, on 44 evaluation times from 2026-11-13 to 2026-12-10, at the archive ref
+the protocol names. Pass or fail per hypothesis is in `results/stage2` and in the README.
 
 ### Stage 3. Other devices (target: December 2026 to January 2027)
 
@@ -67,6 +81,12 @@ exploratory period only (`results/stage3-prep`). Still to do: decide how flagged
 calibrations are replayed, check the licence and IBM's terms, and, after the freeze, run it on
 the other devices.
 
+On 2026-12-11: running. The reader is checked by outcome on `ibm_fez` (the archive's verdict on
+seven of eight hypotheses over two weeks), flagged failed calibrations are left out by the
+frozen protocol, and the dataset's devices are `ibm_kingston`, `ibm_marrakesh` and
+`ibm_torino`. `ibm_kingston` is being scored. The check of the licence and of IBM's terms is
+still open and comes before any table derived from these devices is committed.
+
 ### Stage 4. Make the model the standard one (target: January 2027)
 
 - Add relaxation on `delay` instructions, as Aer's device model does. Without it the role of
@@ -81,6 +101,9 @@ Done when: a test asserts agreement with `from_backend`, and the timing table us
 Exists: all three items, with their tests and `results/stage4`. Gate and delay channels agree
 with `from_backend`; readout and the treatment of unusable qubits do not, by construction.
 Still to do: choose between the two (protocol section 7, decisions 1 to 3).
+
+On 2026-12-11: done. The freeze settles the choice: `build_model` with the two assignment
+probabilities, and an evaluation time at which the engine's skip rule applies is left out.
 
 ### Stage 5. The method (target: January to February 2027)
 
@@ -98,6 +121,10 @@ Exists: the sweep and a score, a rigorous upper bound on the output shift comput
 instruction list (`noise_refresh.sensitivity`, `results/stage5`), developed and scored on the
 exploratory period. Still to do: a pass rule for it in the protocol, the refresh rule and its
 comparison with the baselines and a level forecast (H6), and the held-out evaluation.
+
+On 2026-12-11: partial. The bound has a pass rule (H8) and passed on held-out `ibm_fez`. The
+refresh rule and the comparison with a forecast are not written; the freeze leaves them
+exploratory, and they cannot later be confirmatory on these periods.
 
 ### Stage 6. Hardware (starts as early as stage 1 allows; runs for weeks)
 
@@ -122,10 +149,18 @@ with its charges kept in a ledger. One trial job ran on 2026-12-09 (3 seconds ch
 2026-12-10: 8,192 shots and a 5-qubit GHZ circuit as a third circuit of every run. Still to do: the nine open items the draft lists, what one job is charged, the
 script that reads the stored runs, the registration commit, and the series itself.
 
+On 2026-12-11: blocked on the registration commit only. The design is decided (8,192 shots,
+two readout circuits and a 5-qubit GHZ circuit, two runs a day for 21 days), the analysis and
+the collector are written, and two trial jobs have fixed the cost at 9 seconds a run.
+
 ### Stage 7. Course deliverable (end of the Fall 2026 semester)
 
 The CMPE 490 report is written from whatever stages 1 to 3 have produced by then. It does not
 wait for stages 4 to 6.
+
+On 2026-12-11: the second progress report is written. The author decided on 2026-12-10 that
+the course's final paper reports stages 1 to 3 only, and that the full experiment, the hardware
+series included, is for the journal article.
 
 ### Stage 8. Manuscript (target: draft March 2027, submission April to May 2027)
 

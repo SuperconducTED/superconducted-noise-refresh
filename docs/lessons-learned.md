@@ -124,6 +124,9 @@ Added 2026-11-14. No job has been run; these come from preparing one.
 | Fetching only the pinned commit (`git fetch --depth 1 <url> <sha>`) into an empty repository exports the archive without downloading any later snapshot. | This file |
 | Timings need a quiet machine. Long runs started side by side slowed each other. | The table in `results/stage4/README.md` was timed with nothing else running |
 | A simulator call with a noise model has a fixed cost that dominates small circuits. The sweep made one call per circuit and model (4,416 calls, 31 minutes); one call per model for all its circuits ran 26 circuits in 9 minutes with identical results. | `outcome.exact_distributions`; `test_one_simulator_call_gives_the_distributions_of_one_call_each`; `run_sweep` still makes one call each |
+| A long run started from a working session ends with the session. The first scoring of another device died that way after its replay, before any output. Start such a run as a detached process, from a script that skips what is done (added 2026-12-11). | `docs/implementations/2026-12-11-stage2-held-out-ibm-fez.md`; `results/stage3/chain.log` |
+| `scripts/confirm.py` writes its output when it ends and nothing before. A run of hours shows no progress and loses everything if it stops. The script is frozen, so this stays; plan for it (added 2026-12-11). | `docs/status/2026-12-11-status.md` |
+| A status check found the README still saying "the protocol is not frozen" a day after the freeze and the first confirmatory run. Update the README's status line in the same change that changes the status (added 2026-12-11). | `docs/status/2026-12-11-status.md`, record gaps |
 
 ## Literature and citations
 

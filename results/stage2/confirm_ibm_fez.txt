@@ -1,0 +1,31 @@
+ibm_fez: period after 2026-11-13T11:07:46+00:00; 44 evaluation times on the grid
+H2 to H5: 44 counted, 0 left out; H7 and H8: 44 counted, 0 left out
+
+     standing   outcome        what the rule was applied to
+H1   primary    passed         t1t2: share of changed rounds above 75% of components 1.000; readout: share of changed rounds above 75% of components 0.991
+                               counted t1t2 rounds changed: 23, readout rounds changed: 113
+H2   secondary  passed         GHZ, 5 qubits 0.838; GHZ, 5 qubits, second chain 0.657; QFT, 5 qubits 0.866; idle, 5 qubits, 400 identities 0.887
+                               counted GHZ, 5 qubits: 44, GHZ, 5 qubits, second chain: 44, QFT, 5 qubits: 44, idle, 5 qubits, 400 identities: 44
+H3   primary    passed         GHZ, 5 qubits 0.925; GHZ, 5 qubits, second chain 0.960
+                               counted GHZ, 5 qubits: 43, GHZ, 5 qubits, second chain: 43
+H4   secondary  failed         removed by gate error 0.286; removed by readout 0.572
+                               counted QFT, 5 qubits: 43
+H5   primary    passed         GHZ, 5 qubits -0.028; GHZ, 5 qubits, second chain 0.015; QFT, 5 qubits 0.002; idle, 5 qubits, 400 identities 0.180
+                               counted GHZ, 5 qubits: 43, GHZ, 5 qubits, second chain: 43, QFT, 5 qubits: 43, idle, 5 qubits, 400 identities: 43
+H7   primary    passed         idle, 5 qubits, 20 us delay 0.844; idle, 5 qubits, 50 us delay 0.935; idle, 5 qubits, 100 us delay 0.944
+                               counted idle, 5 qubits, 20 us delay: 43, idle, 5 qubits, 50 us delay: 43, idle, 5 qubits, 100 us delay: 43
+H8   primary    passed         exceeded 0.000; picks_best_single_refresh 0.886
+                               counted pairs: 1012, distances: 7084
+H9   primary    passed         share within two standard errors 0.592
+                               counted changed readings: 13754, shots: 4096
+
+median total variation over the counted evaluation times (not part of any rule)
+circuit                            noise   floor  | stale by     1 h      6 h     24 h    168 h    720 h  | at 168 h, one family refreshed
+GHZ, 5 qubits                     0.0994  0.0193  |           0.0000   0.0187   0.0218   0.0184   0.0261  | t1t2 0.0188  readout 0.0013  gate_error 0.0182
+GHZ, 5 qubits, second chain       0.1372  0.0221  |           0.0000   0.0229   0.0261   0.0345   0.0397  | t1t2 0.0340  readout 0.0014  gate_error 0.0335
+QFT, 5 qubits                     0.2051  0.0200  |           0.0000   0.0166   0.0268   0.0230   0.0309  | t1t2 0.0228  readout 0.0096  gate_error 0.0162
+idle, 5 qubits, 400 identities    0.6846  0.0325  |           0.0000   0.0112   0.0620   0.0768   0.0699  | t1t2 0.0631  readout 0.0679  gate_error 0.0365
+
+run time 46.3 minutes (staleness 11.3, sweep 31.1)
+
+wrote results\stage2\confirm_ibm_fez.json

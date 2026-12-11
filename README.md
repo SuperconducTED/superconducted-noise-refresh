@@ -8,11 +8,38 @@ is re-measured many times a day, so the model ages. This repository measures, on
 calibration history, how fast that ageing shows up in simulated output and which parts of the
 calibration are responsible, so that a simulator user knows what to refresh and what to leave.
 
-**Status: pilot, plus exploratory work on the model and the method.** Every number in this
-file comes from one device and 24 evaluation times. They are exploratory and none of them is a
-result yet. [`PROTOCOL.md`](PROTOCOL.md) says what will be tested, on which held-out data, and
-what would count as failing. [`ROADMAP.md`](ROADMAP.md) is the plan from here to a journal
-article. The protocol is not frozen, and no held-out data has been read.
+**Status on 2026-12-11: the protocol is frozen and the first confirmatory result is in.**
+[`PROTOCOL.md`](PROTOCOL.md) fixes what is tested, on which held-out data, and what counts as
+failing; it was frozen by the commit `protocol: freeze` on 2026-12-10, which was pushed before
+any held-out data was parsed. On four weeks of held-out `ibm_fez` data all six primary
+hypotheses passed; of the two secondary ones, one passed and one failed
+([`results/stage2/`](results/stage2/)). Three further devices are being scored. Nothing has
+been confirmed on any device but `ibm_fez`, and no hardware series has run.
+[`ROADMAP.md`](ROADMAP.md) is the plan from here to a journal article.
+
+The sections "What the pilot found" and "Since the pilot" below are exploratory: one device,
+24 evaluation times, thresholds set on the same data. They are the basis of the hypotheses,
+not results.
+
+## Held-out `ibm_fez` (confirmatory)
+
+`ibm_fez` from 2026-11-13 to 2026-12-10, 711 snapshots, 44 evaluation times, scored by the code
+at the freeze commit. Full output: [`results/stage2/`](results/stage2/).
+
+| | Standing | Outcome | Statistic |
+| --- | --- | --- | --- |
+| H1 Changes arrive in whole-family batches | primary | passed | 100% of T1/T2 rounds and 99% of readout rounds |
+| H2 Staleness loss is front-loaded | secondary | passed | 24 h over 720 h: 0.66 to 0.89 |
+| H3 Readout carries the loss on shallow circuits | primary | passed | a readout refresh removes 93% and 96% |
+| H4 Gate error overtakes readout on QFT | secondary | **failed** | gate error removes 29%, readout 57% |
+| H5 T1/T2 is nearly redundant without delays | primary | passed | a T1/T2 refresh removes at most 18% |
+| H7 On delays T1/T2 carries the loss | primary | passed | a T1/T2 refresh removes 84% to 94% |
+| H8 The bound holds and names the family to refresh | primary | passed | 0 of 7,084 exceeded; right in 88.6% of 1,012 pairs |
+| H9 Most readout changes are within their own noise | primary | passed | 59% of 13,754 within two standard errors |
+
+These are distances between two models. A 168-hour staleness distance is 0.018 to 0.077 here,
+against 0.019 to 0.033 between two 4,096-shot samples of one distribution, so what the result
+is worth in practice waits for the hardware test.
 
 ## What the pilot found
 
@@ -152,6 +179,14 @@ python scripts/sweep.py             --archive archive --compact archive/ibm_fez.
 python scripts/hardware_sizing.py   --archive archive --compact archive/ibm_fez.npz --out results/run/hardware_sizing.json
 ```
 
+The confirmatory run of stage 2 needs the archive at the ref `PROTOCOL.md` section 3 names:
+
+```bash
+scripts/export_archive.sh ../engine ../heldout 5b227ec7754bcb2fe1e5d57ed051f4305ff67e76
+python scripts/compact_archive.py --archive ../heldout --out ../heldout/ibm_fez.npz
+python scripts/confirm.py --archive ../heldout --compact ../heldout/ibm_fez.npz --after 2026-11-13T11:07:46+00:00 --out results/run/confirm_ibm_fez.json
+```
+
 The export is about 4.6 GB; keep it outside any folder that is synchronised to a cloud drive.
 The staleness script takes about ten minutes; the validation and the sweep take up to half an
 hour each. `results/pilot` was produced by the scripts as they stood at commit `40faf5a`.
@@ -172,9 +207,11 @@ hour each. `results/pilot` was produced by the scripts as they stood at commit `
 | `src/noise_refresh/sensitivity.py` | A bound on the output shift between two calibrations, from the circuit's instruction list |
 | `src/noise_refresh/experiment.py` | The staleness experiment and the sweep |
 | `src/noise_refresh/public.py` | Replays the public event table into snapshot documents |
+| `src/noise_refresh/confirm.py` | The frozen rules: which evaluation times count, and each hypothesis as passed, failed or not evaluable |
 | `src/noise_refresh/hardware.py` | Scores readout readings of different ages against counts measured on the device |
 | `src/noise_refresh/ledger.py` | Keeps what a series of hardware runs has been charged, across starts of the script that submits them |
 | `scripts/` | One command per measurement; each writes JSON with its provenance |
+| `results/stage2/` | Confirmatory: held-out `ibm_fez` scored by the frozen code |
 | `results/pilot/` | The pilot's output |
 | `results/stage4/`, `results/stage5/`, `results/stage3-prep/`, `results/readout-convention/`, `results/hardware-sizing/`, `results/hardware-sparse-rounds/` | Exploratory output since the pilot |
 | `docs/hardware-preregistration.md` | The draft pre-registration of the hardware test |
