@@ -1,0 +1,31 @@
+ibm_marrakesh: period after 2026-03-03T17:05:03+00:00 until 2026-10-23T11:19:16.584692+00:00; 467 evaluation times on the grid
+H2 to H5: 459 counted, 8 left out; H7 and H8: 467 counted, 0 left out
+
+     standing   outcome        what the rule was applied to
+H1   primary    passed         t1t2: share of changed rounds above 75% of components 0.964; readout: share of changed rounds above 75% of components 0.977
+                               counted t1t2 rounds changed: 220, readout rounds changed: 1175
+H2   secondary  passed         GHZ, 5 qubits 0.908; GHZ, 5 qubits, second chain 0.777; QFT, 5 qubits 0.845; idle, 5 qubits, 400 identities 0.852
+                               counted GHZ, 5 qubits: 459, GHZ, 5 qubits, second chain: 455, QFT, 5 qubits: 459, idle, 5 qubits, 400 identities: 459
+H3   primary    passed         GHZ, 5 qubits 0.899; GHZ, 5 qubits, second chain 0.950
+                               counted GHZ, 5 qubits: 459, GHZ, 5 qubits, second chain: 455
+H4   secondary  passed         removed by gate error 0.506; removed by readout 0.367
+                               counted QFT, 5 qubits: 459
+H5   primary    passed         GHZ, 5 qubits 0.011; GHZ, 5 qubits, second chain 0.001; QFT, 5 qubits 0.020; idle, 5 qubits, 400 identities 0.159
+                               counted GHZ, 5 qubits: 459, GHZ, 5 qubits, second chain: 455, QFT, 5 qubits: 459, idle, 5 qubits, 400 identities: 459
+H7   primary    passed         idle, 5 qubits, 20 us delay 0.815; idle, 5 qubits, 50 us delay 0.925; idle, 5 qubits, 100 us delay 0.955
+                               counted idle, 5 qubits, 20 us delay: 467, idle, 5 qubits, 50 us delay: 467, idle, 5 qubits, 100 us delay: 467
+H8   primary    passed         exceeded 0.000; picks_best_single_refresh 0.868
+                               counted pairs: 10741, distances: 75187
+H9   primary    passed         share within two standard errors 0.491
+                               counted changed readings: 109126, shots: 4096
+
+median total variation over the counted evaluation times (not part of any rule)
+circuit                            noise   floor  | stale by     1 h      6 h     24 h    168 h    720 h  | at 168 h, one family refreshed
+GHZ, 5 qubits                     0.0488  0.0162  |           0.0000   0.0169   0.0211   0.0228   0.0233  | t1t2 0.0225  readout 0.0023  gate_error 0.0216
+GHZ, 5 qubits, second chain       0.1116  0.0201  |           0.0000   0.0454   0.0662   0.0736   0.0851  | t1t2 0.0735  readout 0.0037  gate_error 0.0726
+QFT, 5 qubits                     0.1365  0.0169  |           0.0000   0.0135   0.0283   0.0342   0.0335  | t1t2 0.0335  readout 0.0217  gate_error 0.0169
+idle, 5 qubits, 400 identities    0.5317  0.0297  |           0.0000   0.0167   0.1108   0.1295   0.1301  | t1t2 0.1090  readout 0.1251  gate_error 0.0574
+
+run time 145.9 minutes (staleness 86.0, sweep 56.8)
+
+wrote results\sensitivity-observed-start\confirm_ibm_marrakesh.json

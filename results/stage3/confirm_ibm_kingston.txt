@@ -1,0 +1,31 @@
+ibm_kingston: period after 2026-02-16T08:15:13+00:00 until 2026-10-23T11:00:58.110387+00:00; 498 evaluation times on the grid
+H2 to H5: 436 counted, 62 left out; H7 and H8: 474 counted, 24 left out
+
+     standing   outcome        what the rule was applied to
+H1   primary    passed         t1t2: share of changed rounds above 75% of components 0.967; readout: share of changed rounds above 75% of components 0.987
+                               counted t1t2 rounds changed: 214, readout rounds changed: 929
+H2   secondary  failed         GHZ, 5 qubits 0.121; GHZ, 5 qubits, second chain 0.735; QFT, 5 qubits 0.429; idle, 5 qubits, 400 identities 0.615
+                               counted GHZ, 5 qubits: 407, GHZ, 5 qubits, second chain: 436, QFT, 5 qubits: 407, idle, 5 qubits, 400 identities: 407
+H3   primary    passed         GHZ, 5 qubits 0.939; GHZ, 5 qubits, second chain 0.914
+                               counted GHZ, 5 qubits: 407, GHZ, 5 qubits, second chain: 436
+H4   secondary  not evaluable  gate error and readout changed together too rarely
+                               counted QFT, 5 qubits: 0
+H5   primary    passed         GHZ, 5 qubits 0.000; GHZ, 5 qubits, second chain 0.001; QFT, 5 qubits 0.033; idle, 5 qubits, 400 identities 0.111
+                               counted GHZ, 5 qubits: 407, GHZ, 5 qubits, second chain: 434, QFT, 5 qubits: 407, idle, 5 qubits, 400 identities: 407
+H7   primary    passed         idle, 5 qubits, 20 us delay 0.800; idle, 5 qubits, 50 us delay 0.915; idle, 5 qubits, 100 us delay 0.952
+                               counted idle, 5 qubits, 20 us delay: 461, idle, 5 qubits, 50 us delay: 461, idle, 5 qubits, 100 us delay: 461
+H8   primary    passed         exceeded 0.000; picks_best_single_refresh 0.879
+                               counted pairs: 10649, distances: 74543
+H9   primary    passed         share within two standard errors 0.564
+                               counted changed readings: 115438, shots: 4096
+
+median total variation over the counted evaluation times (not part of any rule)
+circuit                            noise   floor  | stale by     1 h      6 h     24 h    168 h    720 h  | at 168 h, one family refreshed
+GHZ, 5 qubits                     0.0608  0.0175  |           0.0000   0.0118   0.0160   0.0198   0.1322  | t1t2 0.0198  readout 0.0012  gate_error 0.0192
+GHZ, 5 qubits, second chain       0.0610  0.0171  |           0.0000   0.0098   0.0156   0.0177   0.0212  | t1t2 0.0177  readout 0.0015  gate_error 0.0169
+QFT, 5 qubits                     0.1303  0.0164  |           0.0000   0.0107   0.0199   0.0280   0.0462  | t1t2 0.0271  readout 0.0127  gate_error 0.0164
+idle, 5 qubits, 400 identities    0.5133  0.0288  |           0.0000   0.0129   0.0773   0.0870   0.1258  | t1t2 0.0774  readout 0.0785  gate_error 0.0422
+
+run time 144.4 minutes (staleness 84.7, sweep 56.3)
+
+wrote results\stage3\confirm_ibm_kingston.json

@@ -14,7 +14,8 @@ protocol is not frozen, and `PROTOCOL.md` section 7 lists six decisions it leave
 **State on 2026-12-11.** The protocol is frozen (`protocol: freeze`, 2026-12-10, pushed before
 any held-out data was parsed). Stage 1 and stage 4 are done. Stage 2 is scored: on held-out
 `ibm_fez` all six primary hypotheses passed, H2 passed and H4 failed (`results/stage2`). Stage 3
-is running. The hardware test is designed and not registered. The target dates below were
+is scored: across four devices H3, H5, H8 and H9 hold, and H1 and H7 do not, each because of
+`ibm_torino` alone (`results/stage3`). The hardware test is designed and not registered. The target dates below were
 written on 2026-11-13 and several have passed; each stage's last paragraph says where it
 stands.
 
@@ -86,6 +87,20 @@ seven of eight hypotheses over two weeks), flagged failed calibrations are left 
 frozen protocol, and the dataset's devices are `ibm_kingston`, `ibm_marrakesh` and
 `ibm_torino`. `ibm_kingston` is being scored. The check of the licence and of IBM's terms is
 still open and comes before any table derived from these devices is committed.
+
+Later on 2026-12-11: scored, by the frozen code, on all three devices (`results/stage3`). Across
+the four devices, H3, H5, H8 and H9 hold; H1 and H7 do not, each failing on `ibm_torino` alone;
+H2 and H4 (secondary) do not. A fault in the frozen code was found after the run and corrected
+under protocol section 8 (`9046601`); every device was scored again (`results/corrected`), and
+only H4 changed, on the three replayed devices, with no change across devices. `ibm_torino`
+carries no gate durations, so its gate circuits respond to readout only, and the dataset
+observed the devices only from 2026-01-31; both are reported as limits, and an exploratory check
+from the start of observation was declared before it ran (`results/sensitivity-observed-start`).
+It ran that night: `ibm_torino`'s H1 passes there, exactly at its threshold, so H1 holds on all
+four devices in that check; its H7 still fails. Exploratory; the confirmatory verdicts stand.
+Licence: the dataset is CC BY 4.0, and the derived tables carry its attribution. IBM's terms
+could not be read in full; no clause against publishing derived statistics was found on the
+pages that could be reached.
 
 ### Stage 4. Make the model the standard one (target: January 2027)
 

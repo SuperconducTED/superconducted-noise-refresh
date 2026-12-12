@@ -1,0 +1,10 @@
+2026-12-11T13:21:20Z chain started at commit 00f51e71c25a7ddbbb11a2616b03c9f78ff5f2b3; tracked files changed: 0
+2026-12-11T13:23:02Z note: stopped by hand during the ibm_kingston replay, because the corrected rerun had two devices without a result; restarted below once all four exist.
+2026-12-11T18:31:19Z chain started at commit 00f51e71c25a7ddbbb11a2616b03c9f78ff5f2b3; tracked files changed: 0
+2026-12-11T18:35:14Z ibm_kingston: scoring after 2026-03-03T17:00:00+00:00 until 2026-10-23T11:00:58.110387+00:00 (attempt 1)
+2026-12-11T20:51:35Z ibm_kingston: confirm exit 0
+2026-12-11T20:55:14Z ibm_marrakesh: scoring after 2026-03-03T17:05:03+00:00 until 2026-10-23T11:19:16.584692+00:00 (attempt 1)
+2026-12-11T23:21:11Z ibm_marrakesh: confirm exit 0
+2026-12-11T23:21:20Z ibm_torino: scoring after 2026-03-03T17:05:03.496046+00:00 until 2026-04-01T12:56:01+00:00 (attempt 1)
+2026-12-11T23:24:35Z ibm_torino: confirm exit 0
+2026-12-11T23:24:35Z chain finished

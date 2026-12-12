@@ -1,0 +1,4 @@
+ibm_fez                  cz
+ibm_kingston             cz
+ibm_marrakesh            cz
+ibm_torino               cz

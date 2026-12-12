@@ -29,7 +29,7 @@ after the frozen code had scored that device and while it was scoring `ibm_marra
 | `tests/test_changes_and_archive.py` | A new test: a first document without gates, and a second with one, still give the full gate set, and a gate-error change is seen. It fails on the frozen code. |
 | `docs/implementations/2026-12-11-compact-gate-set-correction.md` | This document. |
 
-Outside the repository, `C:\Users\senso\noise-refresh-public\run_corrected.sh` scores all four
+Outside the repository, `~\noise-refresh-public\run_corrected.sh` scores all four
 devices again with the corrected code, writing to `results/corrected/`.
 
 ## Implementation approach
@@ -79,12 +79,18 @@ empty, so the answer was always no.
 
 ### A separate limit, not corrected
 
-On `ibm_kingston` the gates the study's circuits use are all published only from the document
-of 15 February 2026. No scored evaluation time uses an earlier document at the lags of 1 to
-168 hours, so H3, H5, H7 and H8 are not touched. At the 720-hour lag, 46 of the 463 scored
-evaluation times do, which reaches H2 (secondary). The rules handle a document that exists but
-is incomplete as they handle any other document; this is how the public dataset begins, not a
-fault in the code, and it is reported as a limit.
+On `ibm_kingston` every gate the study's circuits use on qubits 0 to 4 has a gate error only
+from the document of 15 February 2026; on the second chain (60, 61, 62, 63, 56) from 31 January
+2026. No scored evaluation time uses an earlier document at the lags of 1 to 168 hours, so H3,
+H5, H7 and H8 are not touched. At the 720-hour lag, 4 of the 407 scored times on the first chain
+and 4 of the 436 on the second do, which reaches H2 (secondary). The rules handle a document
+that exists but is incomplete as they handle any other document; this is how the public dataset
+begins, not a fault in the code, and it is reported as a limit.
+
+Corrected on 2026-12-11, after the rerun: the first version of this paragraph said "46 of the
+463". That count was made before the write-up with a check that did not use each circuit's own
+qubits; it was recounted per circuit, over the times each circuit actually scored, from the
+replayed documents and the stored evaluation times.
 
 ## Verification
 
@@ -110,9 +116,21 @@ corrected output existed.
    the corrected function's arrays identical to the frozen function's when the first document
    lists every gate, and the applied code identical to the draft that was tested.
 4. **Full suite and lint:** 137 passed; `ruff check` and `ruff format --check` clean.
-5. **Still to run:** `C:\Users\senso\noise-refresh-public\run_corrected.sh` scores all four
-   devices again into `results/corrected/`. The rerun must reproduce every verdict and
-   statistic of the frozen outputs except H4; the stage 3 write-up reports the comparison.
+5. **The rerun.** `run_corrected.sh` (a copy is in `results/corrected/`) scored all four
+   devices again into `results/corrected/`. Compared leaf by leaf with the frozen outputs, every
+   value of every device is identical except H4 and the run time. H4 went from "not evaluable"
+   to failed on `ibm_kingston` (407 times) and `ibm_torino` (47), and to passed on
+   `ibm_marrakesh` (461); on `ibm_fez` it is unchanged. `confirm.across_devices` gives the same
+   verdict for every hypothesis on the frozen and on the corrected outputs. Details:
+   `results/stage3/README.md`.
+
+   Two operational faults, neither in the scored code: on the first attempt `ibm_kingston` and
+   `ibm_marrakesh` crashed for lack of memory (marrakesh with "bad allocation" in Aer; kingston
+   left no output), while the runner logged "exit 0" for both because it read the exit status
+   after `$(date)`. The second version of the runner reads the status at once, writes output
+   unbuffered and tries a device up to three times; both devices were scored by it, alone, at
+   commit `00f51e7`, whose only change from `9046601` is a README. The simulation is exact, so a
+   repeat cannot give different numbers.
 
 ## Related docs
 

@@ -1,0 +1,4 @@
+ibm_marrakesh: 9182379 events from 2025-05-15T13:14:55+00:00 to 2026-10-23T11:19:16.584692+00:00; 358659 flagged as failed calibrations and left out; 25635 T1/T2 rows rescaled; 0 rows of omitted keys dropped
+period after 2026-03-03T17:05:03+00:00 until 2026-10-23T11:19:16.584692+00:00: 467 evaluation times, 1461 documents
+5778 hourly states; run time 3.6 minutes
+next: python scripts/confirm.py --archive ~\noise-refresh-public\replay-ibm_marrakesh-observed --compact ~\noise-refresh-public\replay-ibm_marrakesh-observed\ibm_marrakesh.npz --hourly ~\noise-refresh-public\replay-ibm_marrakesh-observed\ibm_marrakesh_hourly.npz --backend ibm_marrakesh --after 2026-03-03T17:05:03+00:00 --until 2026-10-23T11:19:16.584692+00:00 --out results/x/confirm_ibm_marrakesh.json

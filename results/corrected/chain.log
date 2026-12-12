@@ -1,0 +1,19 @@
+2026-12-11T09:06:27Z chain started at commit 9046601f6f55ab8cc8c42275cba777d2ef64b661; tracked files changed: 0
+2026-12-11T09:08:18Z ibm_fez: scoring after 2026-11-13T11:07:46+00:00
+2026-12-11T09:23:34Z ibm_fez: confirm exit 0
+2026-12-11T09:27:51Z ibm_kingston: scoring after 2026-02-16T08:15:13+00:00 until 2026-10-23T11:00:58.110387+00:00
+2026-12-11T11:35:01Z ibm_kingston: confirm exit 0
+2026-12-11T11:41:43Z ibm_marrakesh: scoring after 2025-06-15T13:14:55+00:00 until 2026-10-23T11:19:16.584692+00:00
+2026-12-11T13:09:01Z ibm_marrakesh: confirm exit 0
+2026-12-11T13:09:28Z ibm_torino: scoring after 2025-07-23T06:34:58+00:00 until 2026-04-01T12:56:01+00:00
+2026-12-11T13:20:20Z ibm_torino: confirm exit 0
+2026-12-11T13:20:20Z chain finished
+2026-12-11T13:23:02Z note: ibm_kingston and ibm_marrakesh left no result file. The 'confirm exit 0' lines above are a logging fault (the status was read after $(date)). ibm_marrakesh failed with 'bad allocation' (out of memory) in an Aer simulation; ibm_kingston left no output at all (buffered output lost). Rerun below with the second version of the script.
+2026-12-11T13:23:08Z chain started at commit 00f51e71c25a7ddbbb11a2616b03c9f78ff5f2b3; tracked files changed: 0
+2026-12-11T13:23:09Z ibm_fez: already scored
+2026-12-11T13:23:09Z ibm_kingston: scoring after 2026-02-16T08:15:13+00:00 until 2026-10-23T11:00:58.110387+00:00 (attempt 1)
+2026-12-11T15:41:53Z ibm_kingston: confirm exit 0
+2026-12-11T15:41:53Z ibm_marrakesh: scoring after 2025-06-15T13:14:55+00:00 until 2026-10-23T11:19:16.584692+00:00 (attempt 1)
+2026-12-11T18:29:25Z ibm_marrakesh: confirm exit 0
+2026-12-11T18:29:25Z ibm_torino: already scored
+2026-12-11T18:29:25Z chain finished; all four devices scored

@@ -1,0 +1,4 @@
+ibm_torino: 374792 events from 2025-06-22T06:34:58+00:00 to 2026-04-01T12:56:01+00:00; 6643 flagged as failed calibrations and left out; 11689 T1/T2 rows rescaled; 0 rows of omitted keys dropped
+period after 2025-07-23T06:34:58+00:00 until 2026-04-01T12:56:01+00:00: 505 evaluation times, 1575 documents
+6222 hourly states; run time 0.3 minutes
+next: python scripts/confirm.py --archive ~\noise-refresh-public\replay-ibm_torino --compact ~\noise-refresh-public\replay-ibm_torino\ibm_torino.npz --hourly ~\noise-refresh-public\replay-ibm_torino\ibm_torino_hourly.npz --backend ibm_torino --after 2025-07-23T06:34:58+00:00 --until 2026-04-01T12:56:01+00:00 --out results/x/confirm_ibm_torino.json

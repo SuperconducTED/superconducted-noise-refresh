@@ -1,0 +1,4 @@
+ibm_kingston: 8860181 events from 2026-01-16T08:15:13+00:00 to 2026-10-23T11:00:58.110387+00:00; 265182 flagged as failed calibrations and left out; 14192 T1/T2 rows rescaled; 0 rows of omitted keys dropped
+period after 2026-02-16T08:15:13+00:00 until 2026-10-23T11:00:58.110387+00:00: 498 evaluation times, 1554 documents
+6147 hourly states; run time 11.7 minutes
+next: python scripts/confirm.py --archive ~\noise-refresh-public\replay-ibm_kingston --compact ~\noise-refresh-public\replay-ibm_kingston\ibm_kingston.npz --hourly ~\noise-refresh-public\replay-ibm_kingston\ibm_kingston_hourly.npz --backend ibm_kingston --after 2026-02-16T08:15:13+00:00 --until 2026-10-23T11:00:58.110387+00:00 --out results/x/confirm_ibm_kingston.json

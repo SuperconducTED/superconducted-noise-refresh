@@ -8,13 +8,15 @@ is re-measured many times a day, so the model ages. This repository measures, on
 calibration history, how fast that ageing shows up in simulated output and which parts of the
 calibration are responsible, so that a simulator user knows what to refresh and what to leave.
 
-**Status on 2026-12-11: the protocol is frozen and the first confirmatory result is in.**
-[`PROTOCOL.md`](PROTOCOL.md) fixes what is tested, on which held-out data, and what counts as
-failing; it was frozen by the commit `protocol: freeze` on 2026-12-10, which was pushed before
-any held-out data was parsed. On four weeks of held-out `ibm_fez` data all six primary
-hypotheses passed; of the two secondary ones, one passed and one failed
-([`results/stage2/`](results/stage2/)). Three further devices are being scored. Nothing has
-been confirmed on any device but `ibm_fez`, and no hardware series has run.
+**Status on 2026-12-11: the protocol is frozen, and the confirmatory simulation results of
+stages 2 and 3 are in.** [`PROTOCOL.md`](PROTOCOL.md) fixes what is tested, on which held-out
+data, and what counts as failing; it was frozen by the commit `protocol: freeze` on 2026-12-10,
+which was pushed before any held-out data was parsed. On four weeks of held-out `ibm_fez` data
+all six primary hypotheses passed ([`results/stage2/`](results/stage2/)). Across four devices,
+four of the six primary hypotheses hold and two do not, each because it failed on `ibm_torino`
+alone ([`results/stage3/`](results/stage3/)). A fault found in the frozen code after stage 3
+was corrected under section 8; it changed only the secondary H4 and no cross-device verdict
+([`results/corrected/`](results/corrected/)). No hardware series has run.
 [`ROADMAP.md`](ROADMAP.md) is the plan from here to a journal article.
 
 The sections "What the pilot found" and "Since the pilot" below are exploratory: one device,
@@ -40,6 +42,35 @@ at the freeze commit. Full output: [`results/stage2/`](results/stage2/).
 These are distances between two models. A 168-hour staleness distance is 0.018 to 0.077 here,
 against 0.019 to 0.033 between two 4,096-shot samples of one distribution, so what the result
 is worth in practice waits for the hardware test.
+
+## Four devices (confirmatory)
+
+`ibm_kingston`, `ibm_marrakesh` and `ibm_torino` replayed from the public dataset
+`phanerozoic/qiskit-calibration-drift` (CC BY 4.0) and scored by the frozen code; `ibm_fez` from
+stage 2. Full output, limits and attribution: [`results/stage3/`](results/stage3/).
+
+| | Standing | `ibm_fez` | `ibm_kingston` | `ibm_marrakesh` | `ibm_torino` | Across devices |
+| --- | --- | --- | --- | --- | --- | --- |
+| H1 | primary | passed | passed | passed | **failed** | **does not hold** |
+| H2 | secondary | passed | failed | passed | failed | does not hold |
+| H3 | primary | passed | passed | passed | passed | holds |
+| H4 | secondary | failed | failed* | passed* | failed* | does not hold |
+| H5 | primary | passed | passed | passed | passed | holds |
+| H7 | primary | passed | passed | passed | **failed** | **does not hold** |
+| H8 | primary | passed | passed | passed | passed | holds |
+| H9 | primary | passed | passed | passed | passed | holds |
+
+\* After the correction of `9046601`; under the frozen code H4 was "not evaluable" on the three
+replayed devices. Every other entry is the same under both.
+
+Two things weigh on `ibm_torino`, and the article has to report them beside its failures. Its
+documents carry no gate durations, so its gate circuits respond to readout only, and its passes
+on H3, H5 and H8 test nothing about T1/T2 or gate error. And the public dataset observed every
+device only from 2026-01-31, while `ibm_torino`'s period starts in July 2025, so H1 counts
+back-filled calibration rounds there. A check from the start of observation was declared before
+it ran ([`results/sensitivity-observed-start/`](results/sensitivity-observed-start/)); it is
+exploratory and changes no verdict. In it `ibm_torino`'s H1 passes, exactly at its threshold
+(27 of 30 T1/T2 rounds), so H1 holds on all four devices there; its H7 still fails.
 
 ## What the pilot found
 
@@ -215,6 +246,9 @@ hour each. `results/pilot` was produced by the scripts as they stood at commit `
 | `src/noise_refresh/series.py` | Reads a hardware series back from disk: which runs count, which calibration documents are pooled, the registered outcome and what is reported with it |
 | `scripts/` | One command per measurement; each writes JSON with its provenance |
 | `results/stage2/` | Confirmatory: held-out `ibm_fez` scored by the frozen code |
+| `results/stage3/` | Confirmatory: the three replayed devices scored by the frozen code, and the verdicts across devices |
+| `results/corrected/` | Confirmatory: all four devices scored again after the section 8 correction of `9046601` |
+| `results/sensitivity-observed-start/` | Exploratory, declared before it ran: the replayed devices from the start of the dataset's observation |
 | `results/pilot/` | The pilot's output |
 | `results/stage4/`, `results/stage5/`, `results/stage3-prep/`, `results/readout-convention/`, `results/hardware-sizing/`, `results/hardware-sparse-rounds/` | Exploratory output since the pilot |
 | `docs/hardware-preregistration.md` | The draft pre-registration of the hardware test |
@@ -235,8 +269,11 @@ Dr. Fırat Akba.
 
 It stands on work by the SuperconducTED team: the calibration poller and archive
 (Baha Jarad), the thermal-relaxation reference builder (Bengisu), and the Aer integration
-and benchmark harness (Burak Öztekin). The plan to extend the study to other devices uses the
-public `qiskit-calibration-drift` dataset by Charles Norton (CC-BY-4.0).
+and benchmark harness (Burak Öztekin). Stage 3 uses the public `qiskit-calibration-drift`
+dataset by Charles Norton (CC-BY-4.0); the tables in `results/stage3`, `results/corrected` and
+`results/sensitivity-observed-start` are derived from it. We acknowledge the use of IBM Quantum
+services for this work; the views expressed are those of the authors and do not reflect the
+official policy or position of IBM or the IBM Quantum team.
 
 IBM, IBM Quantum, Qiskit and Qiskit Aer are trademarks of IBM. This is an independent student
 project, not affiliated with or endorsed by IBM.

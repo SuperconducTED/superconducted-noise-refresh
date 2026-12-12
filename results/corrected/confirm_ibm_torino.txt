@@ -1,0 +1,31 @@
+ibm_torino: period after 2025-07-23T06:34:58+00:00 until 2026-04-01T12:56:01+00:00; 505 evaluation times on the grid
+H2 to H5: 53 counted, 452 left out; H7 and H8: 90 counted, 415 left out
+
+     standing   outcome        what the rule was applied to
+H1   primary    failed         t1t2: share of changed rounds above 75% of components 0.783; readout: share of changed rounds above 75% of components 0.936
+                               counted t1t2 rounds changed: 60, readout rounds changed: 251
+H2   secondary  failed         GHZ, 5 qubits 0.409; GHZ, 5 qubits, second chain 0.167; QFT, 5 qubits 0.444; idle, 5 qubits, 400 identities 0.317
+                               counted GHZ, 5 qubits: 51, GHZ, 5 qubits, second chain: 51, QFT, 5 qubits: 51, idle, 5 qubits, 400 identities: 51
+H3   primary    passed         GHZ, 5 qubits 1.000; GHZ, 5 qubits, second chain 1.000
+                               counted GHZ, 5 qubits: 51, GHZ, 5 qubits, second chain: 47
+H4   secondary  failed         removed by gate error 0.000; removed by readout 1.000
+                               counted QFT, 5 qubits: 47
+H5   primary    passed         GHZ, 5 qubits 0.000; GHZ, 5 qubits, second chain 0.000; QFT, 5 qubits 0.000; idle, 5 qubits, 400 identities 0.000
+                               counted GHZ, 5 qubits: 47, GHZ, 5 qubits, second chain: 47, QFT, 5 qubits: 47, idle, 5 qubits, 400 identities: 47
+H7   primary    failed         idle, 5 qubits, 20 us delay 0.496; idle, 5 qubits, 50 us delay 0.721; idle, 5 qubits, 100 us delay 0.854
+                               counted idle, 5 qubits, 20 us delay: 76, idle, 5 qubits, 50 us delay: 76, idle, 5 qubits, 100 us delay: 76
+H8   primary    passed         exceeded 0.000; picks_best_single_refresh 0.931
+                               counted pairs: 2024, distances: 14168
+H9   primary    passed         share within two standard errors 0.505
+                               counted changed readings: 23041, shots: 4096
+
+median total variation over the counted evaluation times (not part of any rule)
+circuit                            noise   floor  | stale by     1 h      6 h     24 h    168 h    720 h  | at 168 h, one family refreshed
+GHZ, 5 qubits                     0.2573  0.0269  |           0.0000   0.0253   0.0301   0.0414   0.0736  | t1t2 0.0414  readout 0.0000  gate_error 0.0414
+GHZ, 5 qubits, second chain       0.1355  0.0207  |           0.0000   0.0142   0.0230   0.0339   0.1380  | t1t2 0.0339  readout 0.0000  gate_error 0.0339
+QFT, 5 qubits                     0.2531  0.0172  |           0.0000   0.0320   0.0348   0.0512   0.0785  | t1t2 0.0512  readout 0.0000  gate_error 0.0512
+idle, 5 qubits, 400 identities    0.2536  0.0168  |           0.0000   0.0164   0.0203   0.0370   0.0641  | t1t2 0.0370  readout 0.0000  gate_error 0.0370
+
+run time 10.8 minutes (staleness 1.4, sweep 5.2)
+
+wrote results\corrected\confirm_ibm_torino.json
